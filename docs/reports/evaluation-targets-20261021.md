@@ -1,6 +1,6 @@
 # Đánh giá mục tiêu mô hình
 
-2026-10-21T12:31:26.601940+00:00
+2026-10-21T13:36:18.513757+00:00
 
 Mục tiêu nghiệm thu do nhóm đề xuất, không phải tiêu chuẩn pháp lý hoặc chuẩn chung cho mọi công trường.
 
@@ -9,6 +9,110 @@ Mục tiêu nghiệm thu do nhóm đề xuất, không phải tiêu chuẩn phá
 - P/R của evaluator và P/R tại confidence camera là hai phép đo khác nhau. F1 từ macro-P/R không phải trung bình F1 từng lớp.
 - FPS suy luận ảnh tĩnh không bao gồm camera, JPEG, HTTP, verifier và hiển thị. FPS camera chưa đo không được thay bằng nghịch đảo thời gian suy luận.
 - Không dùng kết quả test để chọn checkpoint hoặc confidence. Mục tiêu chưa đạt vẫn phải ghi chưa đạt.
+
+## quality_yolo11_100_20261021-val
+
+Checkpoint SHA256: `afa88858c65bbcf8423d8c3314e9c9c8adb37157fdbbeb44403bf7b709ecc242`
+
+Baseline SHWD lịch sử; checkpoint đã hoàn thành
+
+| Chỉ số | Thực đo | Mục tiêu | Trạng thái |
+|---|---:|---|---|
+| Precision tổng hợp | 93.35% | >= 90% | Đạt |
+| Recall tổng hợp | 88.26% | >= 90% | Chưa đạt |
+| mAP@50 | 94.03% | >= 90% | Đạt |
+| mAP@50–95 | 60.77% | >= 60% | Đạt |
+| F1 từ P/R tổng hợp | 90.74% | >= 90% | Đạt |
+| Precision Mũ bảo hộ · evaluator | 93.33% | >= 90% | Đạt |
+| Recall Mũ bảo hộ · evaluator | 88.38% | >= 90% | Chưa đạt |
+| F1 Mũ bảo hộ · evaluator | 90.79% | >= 90% | Đạt |
+| Precision Không mũ · evaluator | 93.37% | >= 90% | Đạt |
+| Recall Không mũ · evaluator | 88.14% | >= 95% | Chưa đạt |
+| F1 Không mũ · evaluator | 90.68% | >= 90% | Đạt |
+| Nhầm chéo Mũ ↔ Không mũ | 0.17% | < 5% | Đạt |
+| AP vật thể nhỏ · COCO | 43.28% | >= 50% | Chưa đạt |
+| Độ trễ suy luận | 15.40 ms | < 30 | Đạt |
+| FPS tính toán | 64.93 fps | >= 15 | Đạt |
+| FPS camera thực tế | Chưa đo | >= 15 | Chưa đo |
+| Chênh lệch Val–Test | Chưa đo | ≤ 3 điểm % | Chưa đo |
+| Recall Không mũ · confidence cố định | 91.18% | ≥ 95% | Chưa đạt |
+| Precision Không mũ · confidence cố định | 89.10% | ≥ 90% | Chưa đạt |
+| Recall Mũ bảo hộ · confidence cố định | 89.94% | ≥ 90% | Chưa đạt |
+| Precision Mũ bảo hộ · confidence cố định | 89.94% | ≥ 90% | Chưa đạt |
+
+- Precision tổng hợp: Precision tổng thể trên tập dữ liệu. Điểm vận hành của bộ đánh giá (evaluator operating point) khác với ngưỡng tin cậy triển khai thực tế trừ khi metadata chỉ định cụ thể. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- Recall tổng hợp: Recall tổng thể trên tập dữ liệu. Điểm vận hành của bộ đánh giá (evaluator operating point) khác với ngưỡng tin cậy triển khai thực tế trừ khi metadata chỉ định cụ thể. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- mAP@50: mAP tại ngưỡng IoU 0.50. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- mAP@50–95: mAP trung bình trên các ngưỡng IoU từ 0.50 đến 0.95. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- F1 từ P/R tổng hợp: F1 được tính trực tiếp từ Macro-Precision và Macro-Recall. Điểm vận hành của bộ đánh giá (evaluator operating point) khác với ngưỡng tin cậy triển khai thực tế trừ khi metadata chỉ định cụ thể. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- Precision Mũ bảo hộ · evaluator: Precision lớp Mũ bảo hộ. Điểm vận hành của bộ đánh giá (evaluator operating point) khác với ngưỡng tin cậy triển khai thực tế trừ khi metadata chỉ định cụ thể. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- Recall Mũ bảo hộ · evaluator: Recall lớp Mũ bảo hộ. Điểm vận hành của bộ đánh giá (evaluator operating point) khác với ngưỡng tin cậy triển khai thực tế trừ khi metadata chỉ định cụ thể. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- F1 Mũ bảo hộ · evaluator: F1-score lớp Mũ bảo hộ (trung bình điều hòa P và R). Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- Precision Không mũ · evaluator: Precision lớp Không mũ bảo hộ. Mũ lưỡi trai, mũ len, mũ bảo hiểm xe máy thuộc ontology Không mũ bảo hộ công trường; đầu bị che hoàn toàn là chưa xác định, không được coi là an toàn. Điểm vận hành của bộ đánh giá (evaluator operating point) khác với ngưỡng tin cậy triển khai thực tế trừ khi metadata chỉ định cụ thể. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- Recall Không mũ · evaluator: Recall lớp Không mũ bảo hộ (yêu cầu phát hiện nguy cơ cao). Mũ lưỡi trai, mũ len, mũ bảo hiểm xe máy thuộc ontology Không mũ bảo hộ công trường; đầu bị che hoàn toàn là chưa xác định, không được coi là an toàn. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- F1 Không mũ · evaluator: F1-score lớp Không mũ bảo hộ. Mũ lưỡi trai, mũ len, mũ bảo hiểm xe máy thuộc ontology Không mũ bảo hộ công trường; đầu bị che hoàn toàn là chưa xác định, không được coi là an toàn. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- Nhầm chéo Mũ ↔ Không mũ: Tử số nhầm lẫn chéo (33), mẫu số tổng số đầu người (19249, gồm cả bỏ sót vào nền). Tỷ lệ: 0.0017. Ngưỡng tin cậy (confidence): 0.30, matching IoU: 0.50. Giải thích: Chỉ số này loại trừ FP nền và không chứng nhận mức độ an toàn tin cậy tuyệt đối. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- AP vật thể nhỏ · COCO: AP_S đạt chuẩn COCO (COCOeval bbox AP@[.50:.95], maxDets=300, original image area <=32^2), số mẫu nhỏ (support): 13273. Giá trị AP: 0.4328. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- Độ trễ suy luận: Tổng độ trễ: 15.40 ms (preprocess: 0.79 ms, inference: 12.89 ms, postprocess: 1.72 ms). Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- FPS tính toán: Tốc độ xử lý tính toán (nghịch đảo độ trễ phần cứng: 1000/15.40 ms): 64.9 fps. Khác biệt rõ ràng với camera FPS. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- FPS camera thực tế: Không đo được hoặc thiếu dữ liệu FPS từ camera thực tế.
+- Chênh lệch Val–Test: Cần đủ bốn chỉ số Val/Test cùng SHA256 checkpoint; tập train/val không có kết luận test cuối.
+- Recall Không mũ · confidence cố định: Confidence: 0.3; ghép cùng lớp IoU ≥ 0,5; nguồn: diagnostic_unmet. Ngưỡng chẩn đoán chưa đạt không tự áp dụng cho camera.
+- Precision Không mũ · confidence cố định: Confidence: 0.3; ghép cùng lớp IoU ≥ 0,5; nguồn: diagnostic_unmet. Ngưỡng chẩn đoán chưa đạt không tự áp dụng cho camera.
+- Recall Mũ bảo hộ · confidence cố định: Confidence: 0.3; ghép cùng lớp IoU ≥ 0,5; nguồn: diagnostic_unmet. Ngưỡng chẩn đoán chưa đạt không tự áp dụng cho camera.
+- Precision Mũ bảo hộ · confidence cố định: Confidence: 0.3; ghép cùng lớp IoU ≥ 0,5; nguồn: diagnostic_unmet. Ngưỡng chẩn đoán chưa đạt không tự áp dụng cho camera.
+
+## quality_yolo11_100_20261021-test
+
+Checkpoint SHA256: `afa88858c65bbcf8423d8c3314e9c9c8adb37157fdbbeb44403bf7b709ecc242`
+
+Baseline SHWD lịch sử; checkpoint đã hoàn thành
+
+| Chỉ số | Thực đo | Mục tiêu | Trạng thái |
+|---|---:|---|---|
+| Precision tổng hợp | 92.41% | >= 90% | Đạt |
+| Recall tổng hợp | 87.62% | >= 90% | Chưa đạt |
+| mAP@50 | 92.75% | >= 90% | Đạt |
+| mAP@50–95 | 59.88% | >= 60% | Chưa đạt |
+| F1 từ P/R tổng hợp | 89.95% | >= 90% | Chưa đạt |
+| Precision Mũ bảo hộ · evaluator | 92.43% | >= 90% | Đạt |
+| Recall Mũ bảo hộ · evaluator | 86.57% | >= 90% | Chưa đạt |
+| F1 Mũ bảo hộ · evaluator | 89.40% | >= 90% | Chưa đạt |
+| Precision Không mũ · evaluator | 92.39% | >= 90% | Đạt |
+| Recall Không mũ · evaluator | 88.67% | >= 95% | Chưa đạt |
+| F1 Không mũ · evaluator | 90.49% | >= 90% | Đạt |
+| Nhầm chéo Mũ ↔ Không mũ | 0.19% | < 5% | Đạt |
+| AP vật thể nhỏ · COCO | 43.13% | >= 50% | Chưa đạt |
+| Độ trễ suy luận | 19.27 ms | < 30 | Đạt |
+| FPS tính toán | 51.88 fps | >= 15 | Đạt |
+| FPS camera thực tế | Chưa đo | >= 15 | Chưa đo |
+| Chênh lệch Val–Test | 1.28 điểm % | ≤ 3 điểm % | Đạt |
+| Recall Không mũ · confidence cố định | 91.23% | ≥ 95% | Chưa đạt |
+| Precision Không mũ · confidence cố định | 88.34% | ≥ 90% | Chưa đạt |
+| Recall Mũ bảo hộ · confidence cố định | 87.79% | ≥ 90% | Chưa đạt |
+| Precision Mũ bảo hộ · confidence cố định | 88.55% | ≥ 90% | Chưa đạt |
+
+- Precision tổng hợp: Precision tổng thể trên tập dữ liệu. Điểm vận hành của bộ đánh giá (evaluator operating point) khác với ngưỡng tin cậy triển khai thực tế trừ khi metadata chỉ định cụ thể. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- Recall tổng hợp: Recall tổng thể trên tập dữ liệu. Điểm vận hành của bộ đánh giá (evaluator operating point) khác với ngưỡng tin cậy triển khai thực tế trừ khi metadata chỉ định cụ thể. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- mAP@50: mAP tại ngưỡng IoU 0.50. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- mAP@50–95: mAP trung bình trên các ngưỡng IoU từ 0.50 đến 0.95. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- F1 từ P/R tổng hợp: F1 được tính trực tiếp từ Macro-Precision và Macro-Recall. Điểm vận hành của bộ đánh giá (evaluator operating point) khác với ngưỡng tin cậy triển khai thực tế trừ khi metadata chỉ định cụ thể. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- Precision Mũ bảo hộ · evaluator: Precision lớp Mũ bảo hộ. Điểm vận hành của bộ đánh giá (evaluator operating point) khác với ngưỡng tin cậy triển khai thực tế trừ khi metadata chỉ định cụ thể. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- Recall Mũ bảo hộ · evaluator: Recall lớp Mũ bảo hộ. Điểm vận hành của bộ đánh giá (evaluator operating point) khác với ngưỡng tin cậy triển khai thực tế trừ khi metadata chỉ định cụ thể. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- F1 Mũ bảo hộ · evaluator: F1-score lớp Mũ bảo hộ (trung bình điều hòa P và R). Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- Precision Không mũ · evaluator: Precision lớp Không mũ bảo hộ. Mũ lưỡi trai, mũ len, mũ bảo hiểm xe máy thuộc ontology Không mũ bảo hộ công trường; đầu bị che hoàn toàn là chưa xác định, không được coi là an toàn. Điểm vận hành của bộ đánh giá (evaluator operating point) khác với ngưỡng tin cậy triển khai thực tế trừ khi metadata chỉ định cụ thể. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- Recall Không mũ · evaluator: Recall lớp Không mũ bảo hộ (yêu cầu phát hiện nguy cơ cao). Mũ lưỡi trai, mũ len, mũ bảo hiểm xe máy thuộc ontology Không mũ bảo hộ công trường; đầu bị che hoàn toàn là chưa xác định, không được coi là an toàn. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- F1 Không mũ · evaluator: F1-score lớp Không mũ bảo hộ. Mũ lưỡi trai, mũ len, mũ bảo hiểm xe máy thuộc ontology Không mũ bảo hộ công trường; đầu bị che hoàn toàn là chưa xác định, không được coi là an toàn. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- Nhầm chéo Mũ ↔ Không mũ: Tử số nhầm lẫn chéo (47), mẫu số tổng số đầu người (24414, gồm cả bỏ sót vào nền). Tỷ lệ: 0.0019. Ngưỡng tin cậy (confidence): 0.30, matching IoU: 0.50. Giải thích: Chỉ số này loại trừ FP nền và không chứng nhận mức độ an toàn tin cậy tuyệt đối. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- AP vật thể nhỏ · COCO: AP_S đạt chuẩn COCO (COCOeval bbox AP@[.50:.95], maxDets=300, original image area <=32^2), số mẫu nhỏ (support): 16636. Giá trị AP: 0.4313. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- Độ trễ suy luận: Tổng độ trễ: 19.27 ms (preprocess: 0.88 ms, inference: 16.38 ms, postprocess: 2.02 ms). Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- FPS tính toán: Tốc độ xử lý tính toán (nghịch đảo độ trễ phần cứng: 1000/19.27 ms): 51.9 fps. Khác biệt rõ ràng với camera FPS. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- FPS camera thực tế: Không đo được hoặc thiếu dữ liệu FPS từ camera thực tế.
+- Chênh lệch Val–Test: Độ lệch lớn nhất giữa Val và Test: 1.28 điểm % (Precision: 0.94, Recall: 0.64, mAP50: 1.28, mAP50-95: 0.89). Checkpoint SHA256 khớp tuyệt đối (afa88858...). Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp.
+- Recall Không mũ · confidence cố định: Confidence: 0.3; ghép cùng lớp IoU ≥ 0,5; nguồn: diagnostic_unmet. Ngưỡng chẩn đoán chưa đạt không tự áp dụng cho camera.
+- Precision Không mũ · confidence cố định: Confidence: 0.3; ghép cùng lớp IoU ≥ 0,5; nguồn: diagnostic_unmet. Ngưỡng chẩn đoán chưa đạt không tự áp dụng cho camera.
+- Recall Mũ bảo hộ · confidence cố định: Confidence: 0.3; ghép cùng lớp IoU ≥ 0,5; nguồn: diagnostic_unmet. Ngưỡng chẩn đoán chưa đạt không tự áp dụng cho camera.
+- Precision Mũ bảo hộ · confidence cố định: Confidence: 0.3; ghép cùng lớp IoU ≥ 0,5; nguồn: diagnostic_unmet. Ngưỡng chẩn đoán chưa đạt không tự áp dụng cho camera.
 
 ## yolov8n_shwd_full_20261019-train
 

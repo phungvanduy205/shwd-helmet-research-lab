@@ -21,7 +21,12 @@ be represented as a new independent test.
 The selected hard-example report records actual completed 20-epoch supplemental
 runs of YOLOv8n and YOLO11n. These runs did not establish resolution of arbitrary
 head-cover false positives, and their checkpoints were not automatically activated.
-The historical YOLO11 70/100 run is being resumed separately to 100 epochs.
+The historical YOLO11 baseline completed 100/100 epochs on October 21, 2026,
+with the original 70 history rows preserved. Its frozen best checkpoint was
+evaluated on validation and test; measured results and target status are in
+`evaluation-targets-20261021.md`, `.csv`, `.json` and `.docx`. The dashboard shows
+epoch deltas and explicit before/after comparisons. This does not establish that
+the head-covering errors are resolved or that all acceptance targets are met.
 
 The positive target is a construction safety hardhat worn on a human head.
 Ordinary caps, knit hats, motorcycle/bicycle helmets, cloth, books, boxes and

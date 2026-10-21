@@ -364,6 +364,7 @@ def main():
                 execute("evaluate.py", "--run", folder, "--split", split, "--device", args.device, "--disable-cudnn")
             details(folder, split, sha)
             build(word=True)
+        execute("publish_results.py", "--runs", v8, folder)
         status("completed", bestSha256=sha, report="/api/quality", targetsGuaranteed=False)
     except BaseException as exc:
         status("failed", error=str(exc))

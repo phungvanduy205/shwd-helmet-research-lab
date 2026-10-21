@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-10-21T12:31:26.601940+00:00",
+  "generatedAt": "2026-10-21T13:36:18.513757+00:00",
   "targetNote": "Mục tiêu nghiệm thu do nhóm đề xuất, không phải tiêu chuẩn pháp lý hoặc chuẩn chung cho mọi công trường.",
   "limitations": [
     "Test SHWD lịch sử đã được đánh giá ở các lượt trước; không phải tập kiểm thử công trường mới chưa từng quan sát.",
@@ -10,6 +10,705 @@
     "Không dùng kết quả test để chọn checkpoint hoặc confidence. Mục tiêu chưa đạt vẫn phải ghi chưa đạt."
   ],
   "runs": [
+    {
+      "id": "quality_yolo11_100_20261021-val",
+      "model": "YOLO11",
+      "split": "val",
+      "checkpointSha256": "afa88858c65bbcf8423d8c3314e9c9c8adb37157fdbbeb44403bf7b709ecc242",
+      "trainedEpochs": 100,
+      "aggregate": {
+        "precision": 0.9334957547878118,
+        "recall": 0.8826363040792402,
+        "map50": 0.9403145363859094,
+        "map5095": 0.607701351626216,
+        "latencyMs": 15.401003568643835,
+        "fps": 64.93083360073898
+      },
+      "perClass": {
+        "hat": {
+          "precision": 0.933281793003765,
+          "recall": 0.8838232843982532,
+          "map50": 0.9416725073608468,
+          "map5095": 0.7228720073645112
+        },
+        "person": {
+          "precision": 0.9337097165718585,
+          "recall": 0.8814493237602271,
+          "map50": 0.938956565410972,
+          "map5095": 0.49253069588792087
+        }
+      },
+      "speed": {
+        "preprocess": 0.7892793360846387,
+        "inference": 12.888479916981703,
+        "loss": 0.0068860582589979485,
+        "postprocess": 1.7232443155774932
+      },
+      "metadata": {
+        "scope": "Baseline SHWD lịch sử; checkpoint đã hoàn thành",
+        "hardware": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+        "source": "runs/quality_yolo11_100_20261021/metrics-val.json"
+      },
+      "artifacts": [
+        {
+          "label": "Đánh giá COCO và confidence",
+          "url": "/api/artifacts/quality_details/quality_yolo11_100_20261021-val/details.json"
+        },
+        {
+          "label": "Ma trận evaluator (confidence 0,001)",
+          "url": "/api/artifacts/quality_yolo11_100_20261021/evaluation_val/confusion_matrix.png"
+        },
+        {
+          "label": "Đường cong F1 của evaluator",
+          "url": "/api/artifacts/quality_yolo11_100_20261021/evaluation_val/BoxF1_curve.png"
+        }
+      ],
+      "confusion": {
+        "labels": [
+          "hat",
+          "person",
+          "background"
+        ],
+        "axes": {
+          "rows": "predicted",
+          "columns": "true"
+        },
+        "confidence": 0.3,
+        "matchingIoU": 0.5,
+        "counts": [
+          [
+            1151,
+            21,
+            110
+          ],
+          [
+            12,
+            16380,
+            1995
+          ],
+          [
+            119,
+            1566,
+            0
+          ]
+        ]
+      },
+      "smallObjects": {
+        "ap": 0.43279400600686185,
+        "method": "COCOeval bbox AP@[.50:.95], maxDets=300, original image area <=32^2",
+        "support": 13273,
+        "supportStrict": 13273,
+        "supportCocoInclusive": 13273,
+        "boundaries": {
+          "min": 0,
+          "max": 1024,
+          "strictLessThan": 1024,
+          "cocoInclusive": true,
+          "description": "original image area < 32^2 (COCO implementation is area <= 32^2)"
+        }
+      },
+      "operatingPoint": {
+        "confidence": 0.3,
+        "source": "diagnostic_unmet",
+        "targetsMet": false
+      },
+      "fixedMetrics": {
+        "perClass": {
+          "hat": {
+            "tp": 1153,
+            "fp": 129,
+            "fn": 129,
+            "precision": 0.8993759750390016,
+            "recall": 0.8993759750390016,
+            "f1": 0.8993759750390016
+          },
+          "person": {
+            "tp": 16382,
+            "fp": 2005,
+            "fn": 1585,
+            "precision": 0.8909555664328058,
+            "recall": 0.9117827127511549,
+            "f1": 0.9012488309401991
+          }
+        },
+        "macroPrecision": 0.8951657707359038,
+        "macroRecall": 0.9055793438950782,
+        "macroF1": 0.9003124029896004
+      },
+      "rows": [
+        {
+          "id": "precision",
+          "label": "Precision tổng hợp",
+          "group": "general",
+          "value": 0.9334957547878118,
+          "target": ">= 90%",
+          "unit": "percent",
+          "status": "pass",
+          "detail": "Precision tổng thể trên tập dữ liệu. Điểm vận hành của bộ đánh giá (evaluator operating point) khác với ngưỡng tin cậy triển khai thực tế trừ khi metadata chỉ định cụ thể. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "recall",
+          "label": "Recall tổng hợp",
+          "group": "general",
+          "value": 0.8826363040792402,
+          "target": ">= 90%",
+          "unit": "percent",
+          "status": "fail",
+          "detail": "Recall tổng thể trên tập dữ liệu. Điểm vận hành của bộ đánh giá (evaluator operating point) khác với ngưỡng tin cậy triển khai thực tế trừ khi metadata chỉ định cụ thể. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "map50",
+          "label": "mAP@50",
+          "group": "general",
+          "value": 0.9403145363859094,
+          "target": ">= 90%",
+          "unit": "percent",
+          "status": "pass",
+          "detail": "mAP tại ngưỡng IoU 0.50. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "map5095",
+          "label": "mAP@50–95",
+          "group": "general",
+          "value": 0.607701351626216,
+          "target": ">= 60%",
+          "unit": "percent",
+          "status": "pass",
+          "detail": "mAP trung bình trên các ngưỡng IoU từ 0.50 đến 0.95. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "f1_macro",
+          "label": "F1 từ P/R tổng hợp",
+          "group": "general",
+          "value": 0.9073538885642131,
+          "target": ">= 90%",
+          "unit": "percent",
+          "status": "pass",
+          "detail": "F1 được tính trực tiếp từ Macro-Precision và Macro-Recall. Điểm vận hành của bộ đánh giá (evaluator operating point) khác với ngưỡng tin cậy triển khai thực tế trừ khi metadata chỉ định cụ thể. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "hardhat_precision",
+          "label": "Precision Mũ bảo hộ · evaluator",
+          "group": "per_class",
+          "value": 0.933281793003765,
+          "target": ">= 90%",
+          "unit": "percent",
+          "status": "pass",
+          "detail": "Precision lớp Mũ bảo hộ. Điểm vận hành của bộ đánh giá (evaluator operating point) khác với ngưỡng tin cậy triển khai thực tế trừ khi metadata chỉ định cụ thể. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "hardhat_recall",
+          "label": "Recall Mũ bảo hộ · evaluator",
+          "group": "per_class",
+          "value": 0.8838232843982532,
+          "target": ">= 90%",
+          "unit": "percent",
+          "status": "fail",
+          "detail": "Recall lớp Mũ bảo hộ. Điểm vận hành của bộ đánh giá (evaluator operating point) khác với ngưỡng tin cậy triển khai thực tế trừ khi metadata chỉ định cụ thể. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "hardhat_f1",
+          "label": "F1 Mũ bảo hộ · evaluator",
+          "group": "per_class",
+          "value": 0.9078794504729526,
+          "target": ">= 90%",
+          "unit": "percent",
+          "status": "pass",
+          "detail": "F1-score lớp Mũ bảo hộ (trung bình điều hòa P và R). Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "nohelmet_precision",
+          "label": "Precision Không mũ · evaluator",
+          "group": "per_class",
+          "value": 0.9337097165718585,
+          "target": ">= 90%",
+          "unit": "percent",
+          "status": "pass",
+          "detail": "Precision lớp Không mũ bảo hộ. Mũ lưỡi trai, mũ len, mũ bảo hiểm xe máy thuộc ontology Không mũ bảo hộ công trường; đầu bị che hoàn toàn là chưa xác định, không được coi là an toàn. Điểm vận hành của bộ đánh giá (evaluator operating point) khác với ngưỡng tin cậy triển khai thực tế trừ khi metadata chỉ định cụ thể. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "nohelmet_recall",
+          "label": "Recall Không mũ · evaluator",
+          "group": "per_class",
+          "value": 0.8814493237602271,
+          "target": ">= 95%",
+          "unit": "percent",
+          "status": "fail",
+          "detail": "Recall lớp Không mũ bảo hộ (yêu cầu phát hiện nguy cơ cao). Mũ lưỡi trai, mũ len, mũ bảo hiểm xe máy thuộc ontology Không mũ bảo hộ công trường; đầu bị che hoàn toàn là chưa xác định, không được coi là an toàn. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "nohelmet_f1",
+          "label": "F1 Không mũ · evaluator",
+          "group": "per_class",
+          "value": 0.9068272035380943,
+          "target": ">= 90%",
+          "unit": "percent",
+          "status": "pass",
+          "detail": "F1-score lớp Không mũ bảo hộ. Mũ lưỡi trai, mũ len, mũ bảo hiểm xe máy thuộc ontology Không mũ bảo hộ công trường; đầu bị che hoàn toàn là chưa xác định, không được coi là an toàn. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "cross_confusion",
+          "label": "Nhầm chéo Mũ ↔ Không mũ",
+          "group": "per_class",
+          "value": 0.0017143747727154657,
+          "target": "< 5%",
+          "unit": "percent",
+          "status": "pass",
+          "detail": "Tử số nhầm lẫn chéo (33), mẫu số tổng số đầu người (19249, gồm cả bỏ sót vào nền). Tỷ lệ: 0.0017. Ngưỡng tin cậy (confidence): 0.30, matching IoU: 0.50. Giải thích: Chỉ số này loại trừ FP nền và không chứng nhận mức độ an toàn tin cậy tuyệt đối. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "small_objects_ap",
+          "label": "AP vật thể nhỏ · COCO",
+          "group": "test",
+          "value": 0.43279400600686185,
+          "target": ">= 50%",
+          "unit": "percent",
+          "status": "fail",
+          "detail": "AP_S đạt chuẩn COCO (COCOeval bbox AP@[.50:.95], maxDets=300, original image area <=32^2), số mẫu nhỏ (support): 13273. Giá trị AP: 0.4328. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "latency",
+          "label": "Độ trễ suy luận",
+          "group": "operation",
+          "value": 15.401003568643834,
+          "target": "< 30",
+          "unit": "ms",
+          "status": "pass",
+          "detail": "Tổng độ trễ: 15.40 ms (preprocess: 0.79 ms, inference: 12.89 ms, postprocess: 1.72 ms). Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "compute_fps",
+          "label": "FPS tính toán",
+          "group": "operation",
+          "value": 64.93083360073898,
+          "target": ">= 15",
+          "unit": "fps",
+          "status": "pass",
+          "detail": "Tốc độ xử lý tính toán (nghịch đảo độ trễ phần cứng: 1000/15.40 ms): 64.9 fps. Khác biệt rõ ràng với camera FPS. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "camera_fps",
+          "label": "FPS camera thực tế",
+          "group": "operation",
+          "value": null,
+          "target": ">= 15",
+          "unit": "fps",
+          "status": "missing",
+          "detail": "Không đo được hoặc thiếu dữ liệu FPS từ camera thực tế."
+        },
+        {
+          "id": "val_test_gap",
+          "label": "Chênh lệch Val–Test",
+          "group": "test",
+          "value": null,
+          "target": "≤ 3 điểm %",
+          "unit": "pp",
+          "status": "missing",
+          "detail": "Cần đủ bốn chỉ số Val/Test cùng SHA256 checkpoint; tập train/val không có kết luận test cuối."
+        },
+        {
+          "id": "operating_person_recall",
+          "label": "Recall Không mũ · confidence cố định",
+          "group": "per_class",
+          "value": 0.9117827127511549,
+          "target": "≥ 95%",
+          "unit": "percent",
+          "status": "fail",
+          "detail": "Confidence: 0.3; ghép cùng lớp IoU ≥ 0,5; nguồn: diagnostic_unmet. Ngưỡng chẩn đoán chưa đạt không tự áp dụng cho camera."
+        },
+        {
+          "id": "operating_person_precision",
+          "label": "Precision Không mũ · confidence cố định",
+          "group": "per_class",
+          "value": 0.8909555664328058,
+          "target": "≥ 90%",
+          "unit": "percent",
+          "status": "fail",
+          "detail": "Confidence: 0.3; ghép cùng lớp IoU ≥ 0,5; nguồn: diagnostic_unmet. Ngưỡng chẩn đoán chưa đạt không tự áp dụng cho camera."
+        },
+        {
+          "id": "operating_hat_recall",
+          "label": "Recall Mũ bảo hộ · confidence cố định",
+          "group": "per_class",
+          "value": 0.8993759750390016,
+          "target": "≥ 90%",
+          "unit": "percent",
+          "status": "fail",
+          "detail": "Confidence: 0.3; ghép cùng lớp IoU ≥ 0,5; nguồn: diagnostic_unmet. Ngưỡng chẩn đoán chưa đạt không tự áp dụng cho camera."
+        },
+        {
+          "id": "operating_hat_precision",
+          "label": "Precision Mũ bảo hộ · confidence cố định",
+          "group": "per_class",
+          "value": 0.8993759750390016,
+          "target": "≥ 90%",
+          "unit": "percent",
+          "status": "fail",
+          "detail": "Confidence: 0.3; ghép cùng lớp IoU ≥ 0,5; nguồn: diagnostic_unmet. Ngưỡng chẩn đoán chưa đạt không tự áp dụng cho camera."
+        }
+      ],
+      "summary": {
+        "pass": 11,
+        "fail": 8,
+        "missing": 2,
+        "total": 21,
+        "accepted": false
+      }
+    },
+    {
+      "id": "quality_yolo11_100_20261021-test",
+      "model": "YOLO11",
+      "split": "test",
+      "checkpointSha256": "afa88858c65bbcf8423d8c3314e9c9c8adb37157fdbbeb44403bf7b709ecc242",
+      "trainedEpochs": 100,
+      "aggregate": {
+        "precision": 0.9240945119984701,
+        "recall": 0.8761981423082476,
+        "map50": 0.9275017890608134,
+        "map5095": 0.598758659097027,
+        "latencyMs": 19.274320344179507,
+        "fps": 51.88250387785952
+      },
+      "perClass": {
+        "hat": {
+          "precision": 0.9242541622569576,
+          "recall": 0.8656716417910447,
+          "map50": 0.9155210853279022,
+          "map5095": 0.705266860530743
+        },
+        "person": {
+          "precision": 0.9239348617399827,
+          "recall": 0.8867246428254504,
+          "map50": 0.9394824927937245,
+          "map5095": 0.4922504576633111
+        }
+      },
+      "speed": {
+        "preprocess": 0.8803788635447927,
+        "inference": 16.375964399887913,
+        "loss": 0.010079194850360918,
+        "postprocess": 2.0179770807468036
+      },
+      "metadata": {
+        "scope": "Baseline SHWD lịch sử; checkpoint đã hoàn thành",
+        "hardware": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+        "source": "runs/quality_yolo11_100_20261021/metrics-test.json"
+      },
+      "artifacts": [
+        {
+          "label": "Đánh giá COCO và confidence",
+          "url": "/api/artifacts/quality_details/quality_yolo11_100_20261021-test/details.json"
+        },
+        {
+          "label": "Ma trận evaluator (confidence 0,001)",
+          "url": "/api/artifacts/quality_yolo11_100_20261021/evaluation_test/confusion_matrix.png"
+        },
+        {
+          "label": "Đường cong F1 của evaluator",
+          "url": "/api/artifacts/quality_yolo11_100_20261021/evaluation_test/BoxF1_curve.png"
+        }
+      ],
+      "confusion": {
+        "labels": [
+          "hat",
+          "person",
+          "background"
+        ],
+        "axes": {
+          "rows": "predicted",
+          "columns": "true"
+        },
+        "confidence": 0.3,
+        "matchingIoU": 0.5,
+        "counts": [
+          [
+            1645,
+            36,
+            179
+          ],
+          [
+            11,
+            20556,
+            2709
+          ],
+          [
+            220,
+            1946,
+            0
+          ]
+        ]
+      },
+      "pairedSha256": "afa88858c65bbcf8423d8c3314e9c9c8adb37157fdbbeb44403bf7b709ecc242",
+      "valAggregate": {
+        "precision": 0.9334957547878118,
+        "recall": 0.8826363040792402,
+        "map50": 0.9403145363859094,
+        "map5095": 0.607701351626216,
+        "latencyMs": 15.401003568643835,
+        "fps": 64.93083360073898
+      },
+      "smallObjects": {
+        "ap": 0.4313248323086232,
+        "method": "COCOeval bbox AP@[.50:.95], maxDets=300, original image area <=32^2",
+        "support": 16636,
+        "supportStrict": 16636,
+        "supportCocoInclusive": 16636,
+        "boundaries": {
+          "min": 0,
+          "max": 1024,
+          "strictLessThan": 1024,
+          "cocoInclusive": true,
+          "description": "original image area < 32^2 (COCO implementation is area <= 32^2)"
+        }
+      },
+      "operatingPoint": {
+        "confidence": 0.3,
+        "source": "diagnostic_unmet",
+        "targetsMet": false
+      },
+      "fixedMetrics": {
+        "perClass": {
+          "hat": {
+            "tp": 1647,
+            "fp": 213,
+            "fn": 229,
+            "precision": 0.885483870967742,
+            "recall": 0.8779317697228145,
+            "f1": 0.8816916488222698
+          },
+          "person": {
+            "tp": 20561,
+            "fp": 2715,
+            "fn": 1977,
+            "precision": 0.8833562467777969,
+            "recall": 0.9122814801668293,
+            "f1": 0.8975858907757455
+          }
+        },
+        "macroPrecision": 0.8844200588727694,
+        "macroRecall": 0.8951066249448218,
+        "macroF1": 0.8896387697990076
+      },
+      "rows": [
+        {
+          "id": "precision",
+          "label": "Precision tổng hợp",
+          "group": "general",
+          "value": 0.9240945119984701,
+          "target": ">= 90%",
+          "unit": "percent",
+          "status": "pass",
+          "detail": "Precision tổng thể trên tập dữ liệu. Điểm vận hành của bộ đánh giá (evaluator operating point) khác với ngưỡng tin cậy triển khai thực tế trừ khi metadata chỉ định cụ thể. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "recall",
+          "label": "Recall tổng hợp",
+          "group": "general",
+          "value": 0.8761981423082476,
+          "target": ">= 90%",
+          "unit": "percent",
+          "status": "fail",
+          "detail": "Recall tổng thể trên tập dữ liệu. Điểm vận hành của bộ đánh giá (evaluator operating point) khác với ngưỡng tin cậy triển khai thực tế trừ khi metadata chỉ định cụ thể. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "map50",
+          "label": "mAP@50",
+          "group": "general",
+          "value": 0.9275017890608134,
+          "target": ">= 90%",
+          "unit": "percent",
+          "status": "pass",
+          "detail": "mAP tại ngưỡng IoU 0.50. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "map5095",
+          "label": "mAP@50–95",
+          "group": "general",
+          "value": 0.598758659097027,
+          "target": ">= 60%",
+          "unit": "percent",
+          "status": "fail",
+          "detail": "mAP trung bình trên các ngưỡng IoU từ 0.50 đến 0.95. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "f1_macro",
+          "label": "F1 từ P/R tổng hợp",
+          "group": "general",
+          "value": 0.8995091912343697,
+          "target": ">= 90%",
+          "unit": "percent",
+          "status": "fail",
+          "detail": "F1 được tính trực tiếp từ Macro-Precision và Macro-Recall. Điểm vận hành của bộ đánh giá (evaluator operating point) khác với ngưỡng tin cậy triển khai thực tế trừ khi metadata chỉ định cụ thể. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "hardhat_precision",
+          "label": "Precision Mũ bảo hộ · evaluator",
+          "group": "per_class",
+          "value": 0.9242541622569576,
+          "target": ">= 90%",
+          "unit": "percent",
+          "status": "pass",
+          "detail": "Precision lớp Mũ bảo hộ. Điểm vận hành của bộ đánh giá (evaluator operating point) khác với ngưỡng tin cậy triển khai thực tế trừ khi metadata chỉ định cụ thể. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "hardhat_recall",
+          "label": "Recall Mũ bảo hộ · evaluator",
+          "group": "per_class",
+          "value": 0.8656716417910447,
+          "target": ">= 90%",
+          "unit": "percent",
+          "status": "fail",
+          "detail": "Recall lớp Mũ bảo hộ. Điểm vận hành của bộ đánh giá (evaluator operating point) khác với ngưỡng tin cậy triển khai thực tế trừ khi metadata chỉ định cụ thể. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "hardhat_f1",
+          "label": "F1 Mũ bảo hộ · evaluator",
+          "group": "per_class",
+          "value": 0.894004227732481,
+          "target": ">= 90%",
+          "unit": "percent",
+          "status": "fail",
+          "detail": "F1-score lớp Mũ bảo hộ (trung bình điều hòa P và R). Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "nohelmet_precision",
+          "label": "Precision Không mũ · evaluator",
+          "group": "per_class",
+          "value": 0.9239348617399827,
+          "target": ">= 90%",
+          "unit": "percent",
+          "status": "pass",
+          "detail": "Precision lớp Không mũ bảo hộ. Mũ lưỡi trai, mũ len, mũ bảo hiểm xe máy thuộc ontology Không mũ bảo hộ công trường; đầu bị che hoàn toàn là chưa xác định, không được coi là an toàn. Điểm vận hành của bộ đánh giá (evaluator operating point) khác với ngưỡng tin cậy triển khai thực tế trừ khi metadata chỉ định cụ thể. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "nohelmet_recall",
+          "label": "Recall Không mũ · evaluator",
+          "group": "per_class",
+          "value": 0.8867246428254504,
+          "target": ">= 95%",
+          "unit": "percent",
+          "status": "fail",
+          "detail": "Recall lớp Không mũ bảo hộ (yêu cầu phát hiện nguy cơ cao). Mũ lưỡi trai, mũ len, mũ bảo hiểm xe máy thuộc ontology Không mũ bảo hộ công trường; đầu bị che hoàn toàn là chưa xác định, không được coi là an toàn. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "nohelmet_f1",
+          "label": "F1 Không mũ · evaluator",
+          "group": "per_class",
+          "value": 0.9049474053013608,
+          "target": ">= 90%",
+          "unit": "percent",
+          "status": "pass",
+          "detail": "F1-score lớp Không mũ bảo hộ. Mũ lưỡi trai, mũ len, mũ bảo hiểm xe máy thuộc ontology Không mũ bảo hộ công trường; đầu bị che hoàn toàn là chưa xác định, không được coi là an toàn. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "cross_confusion",
+          "label": "Nhầm chéo Mũ ↔ Không mũ",
+          "group": "per_class",
+          "value": 0.0019251249283198165,
+          "target": "< 5%",
+          "unit": "percent",
+          "status": "pass",
+          "detail": "Tử số nhầm lẫn chéo (47), mẫu số tổng số đầu người (24414, gồm cả bỏ sót vào nền). Tỷ lệ: 0.0019. Ngưỡng tin cậy (confidence): 0.30, matching IoU: 0.50. Giải thích: Chỉ số này loại trừ FP nền và không chứng nhận mức độ an toàn tin cậy tuyệt đối. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "small_objects_ap",
+          "label": "AP vật thể nhỏ · COCO",
+          "group": "test",
+          "value": 0.4313248323086232,
+          "target": ">= 50%",
+          "unit": "percent",
+          "status": "fail",
+          "detail": "AP_S đạt chuẩn COCO (COCOeval bbox AP@[.50:.95], maxDets=300, original image area <=32^2), số mẫu nhỏ (support): 16636. Giá trị AP: 0.4313. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "latency",
+          "label": "Độ trễ suy luận",
+          "group": "operation",
+          "value": 19.274320344179507,
+          "target": "< 30",
+          "unit": "ms",
+          "status": "pass",
+          "detail": "Tổng độ trễ: 19.27 ms (preprocess: 0.88 ms, inference: 16.38 ms, postprocess: 2.02 ms). Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "compute_fps",
+          "label": "FPS tính toán",
+          "group": "operation",
+          "value": 51.88250387785952,
+          "target": ">= 15",
+          "unit": "fps",
+          "status": "pass",
+          "detail": "Tốc độ xử lý tính toán (nghịch đảo độ trễ phần cứng: 1000/19.27 ms): 51.9 fps. Khác biệt rõ ràng với camera FPS. Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "camera_fps",
+          "label": "FPS camera thực tế",
+          "group": "operation",
+          "value": null,
+          "target": ">= 15",
+          "unit": "fps",
+          "status": "missing",
+          "detail": "Không đo được hoặc thiếu dữ liệu FPS từ camera thực tế."
+        },
+        {
+          "id": "val_test_gap",
+          "label": "Chênh lệch Val–Test",
+          "group": "test",
+          "value": 0.012812747325096074,
+          "target": "≤ 3 điểm %",
+          "unit": "pp",
+          "status": "pass",
+          "detail": "Độ lệch lớn nhất giữa Val và Test: 1.28 điểm % (Precision: 0.94, Recall: 0.64, mAP50: 1.28, mAP50-95: 0.89). Checkpoint SHA256 khớp tuyệt đối (afa88858...). Mục tiêu do người dùng định nghĩa, KHÔNG PHẢI tiêu chuẩn pháp lý công nghiệp."
+        },
+        {
+          "id": "operating_person_recall",
+          "label": "Recall Không mũ · confidence cố định",
+          "group": "per_class",
+          "value": 0.9122814801668293,
+          "target": "≥ 95%",
+          "unit": "percent",
+          "status": "fail",
+          "detail": "Confidence: 0.3; ghép cùng lớp IoU ≥ 0,5; nguồn: diagnostic_unmet. Ngưỡng chẩn đoán chưa đạt không tự áp dụng cho camera."
+        },
+        {
+          "id": "operating_person_precision",
+          "label": "Precision Không mũ · confidence cố định",
+          "group": "per_class",
+          "value": 0.8833562467777969,
+          "target": "≥ 90%",
+          "unit": "percent",
+          "status": "fail",
+          "detail": "Confidence: 0.3; ghép cùng lớp IoU ≥ 0,5; nguồn: diagnostic_unmet. Ngưỡng chẩn đoán chưa đạt không tự áp dụng cho camera."
+        },
+        {
+          "id": "operating_hat_recall",
+          "label": "Recall Mũ bảo hộ · confidence cố định",
+          "group": "per_class",
+          "value": 0.8779317697228145,
+          "target": "≥ 90%",
+          "unit": "percent",
+          "status": "fail",
+          "detail": "Confidence: 0.3; ghép cùng lớp IoU ≥ 0,5; nguồn: diagnostic_unmet. Ngưỡng chẩn đoán chưa đạt không tự áp dụng cho camera."
+        },
+        {
+          "id": "operating_hat_precision",
+          "label": "Precision Mũ bảo hộ · confidence cố định",
+          "group": "per_class",
+          "value": 0.885483870967742,
+          "target": "≥ 90%",
+          "unit": "percent",
+          "status": "fail",
+          "detail": "Confidence: 0.3; ghép cùng lớp IoU ≥ 0,5; nguồn: diagnostic_unmet. Ngưỡng chẩn đoán chưa đạt không tự áp dụng cho camera."
+        }
+      ],
+      "summary": {
+        "pass": 9,
+        "fail": 11,
+        "missing": 1,
+        "total": 21,
+        "accepted": false
+      }
+    },
     {
       "id": "yolov8n_shwd_full_20261019-train",
       "model": "YOLOv8",
