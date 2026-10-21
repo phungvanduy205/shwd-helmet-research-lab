@@ -121,7 +121,7 @@ export const LocalExperiments: React.FC<LocalExperimentsProps> = ({
           <span className={`quiet-dot ${dotClass}`} />
           <span className="quiet-text" role="status">
             {statusPrefix}
-            {modelLabel} (CPU) · {phaseLabel}
+            {modelLabel} ({t.device === 'cpu' ? 'CPU' : t.device ? 'GPU ' + t.device : 'Chưa rõ thiết bị'}) · {phaseLabel}
             {epochText ? ` · ${epochText}` : ''}
             {batchText ? ` · ${batchText}` : ''}
             {ageText ? ` · ${ageText}` : ''}

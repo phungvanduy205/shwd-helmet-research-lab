@@ -66,6 +66,37 @@ Dữ liệu mất cân bằng, chỉ một seed mỗi kiến trúc; cần xem ri
 
 ## Kiểm tra kỹ thuật
 
+### Bảng mục tiêu đánh giá
+
+Trong **So sánh**, chọn VAL hoặc TEST để xem bảng thực đo, mục tiêu và trạng thái
+cho từng checkpoint. Bảng có P/R/F1 tổng hợp và từng lớp, ma trận nhầm lẫn,
+chênh lệch Val–Test, AP vật thể nhỏ, thời gian suy luận và FPS. FPS camera được
+giữ riêng; chưa đo thì hiển thị “Chưa đo”. Có tải Word, CSV và Markdown.
+
+Các ngưỡng là mục tiêu của nhóm, không phải chuẩn chung cho mọi công trường:
+P/R tổng hợp ≥90%, mAP50 ≥90%, mAP50–95 ≥60%, F1 ≥90%, Recall Không mũ ≥95%,
+Precision Không mũ và P/R Mũ bảo hộ ≥90%, nhầm chéo <5%, chênh Val–Test ≤3 điểm %,
+độ trễ <30 ms, FPS ≥15 và AP nhỏ ≥50%. Không nâng số đo để đánh dấu đạt.
+
+```powershell
+.venv\Scripts\python.exe -X utf8 -m pip install -r scripts/requirements-evaluation.txt
+.venv\Scripts\python.exe -X utf8 scripts/build_quality_report.py --docx
+# Dùng cache YOLOv8; chờ YOLO11 baseline đủ 100 epoch, đánh giá best.pt đã đóng băng.
+.venv\Scripts\python.exe -X utf8 scripts/complete_quality_evaluation.py --wait-for-baseline --device 0
+```
+
+Không mở thêm tác vụ đánh giá khi tác vụ hiện tại đang chờ/chạy.
+Trạng thái ở `runs/quality/evaluation-status.json`. Mỗi đầu ra chi tiết chỉ tạo
+trong thư mục mới; không ghi đè dataset, checkpoint hoặc đăng ký model camera.
+Confidence chọn trên validation, khóa cùng SHA256 trước khi đánh giá test;
+ngưỡng chẩn đoán chưa đạt được ghi rõ và không tự áp dụng cho camera.
+
+AP nhỏ dùng COCOeval trên diện tích nhãn theo pixel ảnh gốc (ngưỡng 32×32),
+IoU 0,50:0,95, maxDets=300. Không dùng AP của tập ảnh lọc nhỏ thay AP nhỏ.
+AP COCO và AP Ultralytics được lưu riêng do cách tích phân/ghép hộp có thể khác.
+Tham khảo: https://docs.ultralytics.com/guides/yolo-performance-metrics/
+và https://github.com/cocodataset/cocoapi/blob/master/PythonAPI/pycocotools/cocoeval.py.
+
 Repository không chứa dataset, môi trường `.venv`, checkpoint hoặc ảnh camera riêng.
 Các file này vẫn được giữ trên máy huấn luyện. Xem trạng thái dữ liệu, hạn chế
 đánh giá và quy trình làm việc qua GitHub ở `docs/reports/RESEARCH_STATUS.md`.

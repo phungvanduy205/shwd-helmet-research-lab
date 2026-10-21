@@ -22,6 +22,7 @@ def main():
     parser.add_argument("--run", type=Path, required=True)
     parser.add_argument("--split", choices=["train", "val", "test"], default="val")
     parser.add_argument("--device", default="0")
+    parser.add_argument("--disable-cudnn", action="store_true", help="Use the stable runtime profile from the resumed baseline")
     args = parser.parse_args()
     run = args.run.resolve()
     if not (run / "shwd-run.json").is_file() or not (run / "weights/best.pt").is_file():
@@ -33,6 +34,8 @@ def main():
         parser.error("Evaluate only completed SHWD training runs")
     from ultralytics import YOLO
     import torch
+    if args.disable_cudnn:
+        torch.backends.cudnn.enabled = False
     metrics = YOLO(str(run / "weights/best.pt")).val(
         data=str(ROOT / "datasets/shwd_yolo_v1/data.yaml"), split=args.split,
         imgsz=config["imgsz"], batch=1, device=args.device, workers=0,
@@ -76,6 +79,7 @@ def main():
         "provenance": {"run": str(run), "weightsSha256": hashlib.sha256((run / "weights/best.pt").read_bytes()).hexdigest(),
                        "confidenceForAP": 0.001, "nmsIoU": 0.7, "maxDetections": 300, "rect": False,
                        "speedMs": metrics.speed}}
+    output["provenance"]["runtime"] = {"torch": torch.__version__, "cudnnEnabled": torch.backends.cudnn.enabled, "device": args.device}
     target = run / f"metrics-{args.split}.json"
     target.write_text(json.dumps(output, indent=2, allow_nan=False), encoding="utf-8")
     print(f"Import into UI: {target}")

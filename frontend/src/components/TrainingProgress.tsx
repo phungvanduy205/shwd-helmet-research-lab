@@ -207,13 +207,13 @@ export const TrainingProgress: React.FC<TrainingProgressProps> = ({
     const dotClass = isPollingError || isFailed ? 'error' : isCompleted ? 'completed' : isStale ? 'stale' : 'running';
 
     return (
-      <div className={`tp-compact-card ${className}`} role="region" aria-label="Tóm tắt tiến trình huấn luyện CPU">
+      <div className={`tp-compact-card ${className}`} role="region" aria-label="Tóm tắt tiến trình huấn luyện">
         <div className="tp-compact-left">
           <span className={`tp-compact-dot ${dotClass}`} aria-hidden="true" />
           <div className="tp-compact-info">
             <div className="tp-compact-title-row">
               <span className="tp-compact-model">{modelDisplay}</span>
-              <span className="tp-badge tp-badge-cpu">CPU</span>
+              <span className="tp-badge tp-badge-cpu">{training.device === 'cpu' ? 'CPU' : training.device ? `GPU ${training.device}` : 'Chưa rõ thiết bị'}</span>
               <span className={`tp-badge ${isValidation || isEvaluation ? 'tp-badge-phase-val' : 'tp-badge-phase'}`}>
                 {phaseLabel}
               </span>
@@ -282,7 +282,7 @@ export const TrainingProgress: React.FC<TrainingProgressProps> = ({
   // Mode: DETAILED (Experiments Screen)
   // ===========================================================================
   return (
-    <section className={`tp-detailed-panel ${className}`} aria-label="Bảng theo dõi tiến trình thực nghiệm CPU">
+    <section className={`tp-detailed-panel ${className}`} aria-label="Bảng theo dõi tiến trình thực nghiệm">
       {/* Header */}
       <div className="tp-header">
         <div className="tp-header-left">
@@ -293,7 +293,7 @@ export const TrainingProgress: React.FC<TrainingProgressProps> = ({
             <div className="tp-title-row">
               <span className="tp-model-title">{modelDisplay}</span>
               <div className="tp-badges">
-                <span className="tp-badge tp-badge-cpu">CPU (máy chủ)</span>
+                <span className="tp-badge tp-badge-cpu">{training.device === 'cpu' ? 'CPU' : training.device ? `GPU ${training.device}` : 'Chưa rõ thiết bị'}</span>
                 <span className={`tp-badge ${isValidation || isEvaluation ? 'tp-badge-phase-val' : 'tp-badge-phase'}`}>
                   {phaseLabel}
                 </span>
@@ -317,7 +317,7 @@ export const TrainingProgress: React.FC<TrainingProgressProps> = ({
               </div>
             </div>
             <div className="tp-experiment-name">
-              {training.experiment || 'Thực nghiệm so sánh mô hình YOLO trên CPU'}
+              {training.experiment || 'Thực nghiệm so sánh mô hình YOLO'}
             </div>
           </div>
         </div>
@@ -344,7 +344,7 @@ export const TrainingProgress: React.FC<TrainingProgressProps> = ({
         <div className="tp-alert tp-alert-stale" role="status">
           <AlertTriangle size={15} className="tp-alert-icon" aria-hidden="true" />
           <div>
-            <strong>Dữ liệu chưa có nhịp mới (&gt;2 phút).</strong> Tiến trình CPU có thể đang tính toán batch lớn hoặc lưu tệp checkpoint mô hình. Không nên ngắt tiến trình đột ngột.
+            <strong>Dữ liệu chưa có nhịp mới (&gt;2 phút).</strong> Tiến trình có thể đang tính toán batch lớn hoặc lưu checkpoint. Kiểm tra log trước khi ngắt tiến trình.
           </div>
         </div>
       )}

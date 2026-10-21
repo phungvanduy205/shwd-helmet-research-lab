@@ -257,6 +257,33 @@ def artifact(run: str, relative_path: str):
     return FileResponse(target)
 
 
+@app.get("/api/quality")
+def quality_assessment():
+    path = ROOT / "runs/quality/latest.json"
+    if not path.is_file():
+        return {"version": 1, "generatedAt": None, "targetNote": "Mục tiêu của dự án; chưa có báo cáo đo.", "limitations": [], "runs": [], "reports": []}
+    try:
+        if path.stat().st_size > 2 * 1024 * 1024:
+            raise ValueError("Report too large")
+        payload = json.loads(path.read_text(encoding="utf-8"), parse_constant=lambda _: None)
+        if not isinstance(payload, dict) or payload.get("version") != 1 or not isinstance(payload.get("runs"), list):
+            raise ValueError("Invalid quality report")
+    except (OSError, ValueError):
+        raise HTTPException(503, "Báo cáo đánh giá chưa đọc được. Hãy tạo lại báo cáo.")
+    return payload
+
+
+@app.get("/api/quality/reports/{name}")
+def quality_report(name: str):
+    if name not in {"assessment.md", "assessment.csv", "assessment.docx"}:
+        raise HTTPException(404, "Report not found")
+    folder = (ROOT / "runs/quality").resolve()
+    target = (folder / name).resolve()
+    if target.parent != folder or not target.is_file():
+        raise HTTPException(404, "Report not found")
+    return FileResponse(target, filename=name)
+
+
 def infer(raw, key, confidence):
     if not lock.acquire(blocking=False):
         raise HTTPException(429, "Model busy; retry next frame")

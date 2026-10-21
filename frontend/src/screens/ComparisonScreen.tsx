@@ -11,6 +11,7 @@ import {
 import React, { useMemo, useState } from 'react';
 import { EmptyState } from '../components/EmptyState';
 import { TrainingCurves } from '../components/TrainingCurves';
+import { EvaluationTargets } from '../components/EvaluationTargets';
 import { SplitType } from '../types/dataset';
 import { ImportedRun, ModelVariant } from '../types/experiments';
 import { exportComparisonToCsv } from '../utils/export';
@@ -147,7 +148,7 @@ export const ComparisonScreen: React.FC<ComparisonScreenProps> = ({
           <div style={{ fontSize: 12.5, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
             <Activity size={14} color={hasImportedData ? 'var(--accent-primary)' : 'var(--text-faint)'} />
             <span>
-              Khả dụng: {availableYolo8Runs.length} run YOLOv8 &middot; {availableYolo11Runs.length} run YOLO11
+              JSON đã nạp: {availableYolo8Runs.length} run YOLOv8 &middot; {availableYolo11Runs.length} run YOLO11
             </span>
           </div>
         </div>
@@ -284,6 +285,10 @@ export const ComparisonScreen: React.FC<ComparisonScreenProps> = ({
             <ArrowRight size={14} />
           </button>
         </div>
+      )}
+
+      {selectedVariant === 'n' ? <EvaluationTargets split={selectedSplit} /> : (
+        <p className="rs-subtitle">Bảng mục tiêu hiện có cho hai biến thể nano (N). Chọn N để xem số đo.</p>
       )}
 
       {/* 6. Primary Comparison Table */}
