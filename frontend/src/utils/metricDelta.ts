@@ -116,7 +116,7 @@ export function formatDelta(
     case 'rate':
     case 'pp':
     case 'percent':
-      unitSuffix = ' điểm %';
+      unitSuffix = '%';
       break;
     case 'ms':
       unitSuffix = ' ms';
@@ -195,7 +195,7 @@ export function computeMetricDelta(
       labelVi: 'Không đổi',
       colorHex: '#64748b',
       ariaLabel: `Không đổi${refText} (${formatted})`,
-      title: `Hiện tại: ${current.toFixed(effectiveDecimals)}, Trước: ${previous.toFixed(effectiveDecimals)}. Không đổi (${formatted})`,
+      title: `Hiện tại: ${current.toFixed(effectiveDecimals)}, Trước: ${previous.toFixed(effectiveDecimals)}. Không đổi (${formatted})${isRate ? "; chênh lệch tính theo điểm phần trăm" : ""}`,
     };
   }
 
@@ -225,7 +225,7 @@ export function computeMetricDelta(
   const actionText = isPositive ? 'Tăng' : 'Giảm';
   const unitName = isRate ? 'điểm phần trăm' : unit === 'ms' ? 'mili-giây' : unit === 'fps' ? 'khung hình/giây' : 'đơn vị';
   const ariaLabel = `${actionText} ${Math.abs(deltaValue).toFixed(effectiveDecimals)} ${unitName}, ${labelVi}${refText}`;
-  const title = `Hiện tại: ${current}, Trước: ${previous}. ${actionText} ${formatted} (${labelVi}${refText})`;
+  const title = `Hiện tại: ${current}, Trước: ${previous}. ${actionText} ${formatted} (${labelVi}${refText})${isRate ? "; chênh lệch tính theo điểm phần trăm" : ""}`;
 
   return {
     status,

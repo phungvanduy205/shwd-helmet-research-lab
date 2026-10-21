@@ -9,6 +9,9 @@ async function main() {
   const m = await import(`data:text/javascript;base64,${Buffer.from(output).toString('base64')}`);
   const up = m.computeMetricDelta(.91, .90, { direction: 'higher', unit: 'rate' });
   assert.equal(up.status, 'better');
+  assert.equal(up.formattedDelta, '+1.00%');
+  assert.ok(up.title.includes('điểm phần trăm'));
+  assert.ok(up.ariaLabel.includes('điểm phần trăm'));
   assert.ok(Math.abs(up.delta - 1) < 1e-10, 'Rate deltas must use percentage points');
   assert.equal(m.computeMetricDelta(2.8, 2.9, { direction: 'lower', unit: 'number' }).status, 'better');
   assert.equal(m.computeMetricDelta(31, 29, { direction: 'lower', unit: 'ms' }).status, 'worse');
