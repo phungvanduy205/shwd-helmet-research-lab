@@ -11,12 +11,13 @@ import {
 } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { TrainingCurves } from '../components/TrainingCurves';
-import { EvaluationTargets } from '../components/EvaluationTargets';
+import { EvaluationTargets, EvaluationSplit } from '../components/EvaluationTargets';
 import { MetricDelta } from '../components/MetricDelta';
 import { SplitType } from '../types/dataset';
 import { ImportedRun, ModelVariant } from '../types/experiments';
 import { exportComparisonToCsv } from '../utils/export';
 import { calculateF1, canCompareSpeed } from '../utils/metricDelta';
+import '../components/research-display.css';
 
 interface ComparisonScreenProps {
   importedRuns: ImportedRun[];
@@ -27,6 +28,13 @@ export const ComparisonScreen: React.FC<ComparisonScreenProps> = ({
   importedRuns,
   onNavigateToExperiments,
 }) => {
+  // Primary benchmark source: 'canonical' (/api/quality) vs 'legacy' (imported JSON runs)
+  const [comparisonSource, setComparisonSource] = useState<'canonical' | 'legacy'>('canonical');
+
+  // Split selection for canonical evaluation
+  const [canonicalSplit, setCanonicalSplit] = useState<EvaluationSplit>('test');
+
+  // Legacy JSON split & variant selections
   const [selectedSplit, setSelectedSplit] = useState<SplitType>('val');
   const [selectedVariant, setSelectedVariant] = useState<ModelVariant>('n');
 
@@ -100,209 +108,275 @@ export const ComparisonScreen: React.FC<ComparisonScreenProps> = ({
 
   return (
     <div className="rs-container">
-      {/* 1. Header with Title and Export CSV */}
+      {/* 1. Header with Title and Source Selector */}
       <header className="rs-header">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 14 }}>
           <div>
-            <h1 className="rs-title">So sánh mô hình</h1>
+            <h1 className="rs-title">So sánh &amp; Đối chuẩn mô hình</h1>
             <p className="rs-subtitle">
-              Đối chuẩn hiệu năng nhận diện giữa YOLOv8 và YOLO11 trên cùng điều kiện tập dữ liệu.
+              Đối chuẩn hiệu năng nhận diện mũ bảo hộ giữa YOLOv8 và YOLO11 trên cùng điều kiện tập dữ liệu.
             </p>
           </div>
-          <button className="btn btn-sm" onClick={handleExportCsv} disabled={!hasImportedData}>
-            <Download size={14} />
-            <span>Xuất báo cáo CSV</span>
-          </button>
+
+          {/* Primary Source Switcher */}
+          <div className="rd-segmented-bar" role="group" aria-label="Chọn nguồn dữ liệu đối chuẩn">
+            <button
+              type="button"
+              className={`rd-segmented-btn ${comparisonSource === 'canonical' ? 'is-active' : ''}`}
+              aria-pressed={comparisonSource === 'canonical'}
+              onClick={() => setComparisonSource('canonical')}
+            >
+              <Scale size={14} />
+              <span>Báo cáo đánh giá</span>
+            </button>
+            <button
+              type="button"
+              className={`rd-segmented-btn ${comparisonSource === 'legacy' ? 'is-active' : ''}`}
+              aria-pressed={comparisonSource === 'legacy'}
+              onClick={() => setComparisonSource('legacy')}
+            >
+              <Activity size={14} />
+              <span>Kết quả JSON ({importedRuns.length})</span>
+            </button>
+          </div>
         </div>
       </header>
 
-      {/* 2. Compact Segmented Control Bar: Split, Variant & Runs */}
-      <div className="card" style={{ padding: '14px 18px', marginBottom: 18 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
-          {/* Split Selector */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-muted)' }}>Tập dữ liệu:</span>
-            <div className="segmented-control" role="group" aria-label="Chọn tập phân chia">
-              {(['train', 'val', 'test'] as const).map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => setSelectedSplit(s)}
-                  className={`btn btn-sm ${selectedSplit === s ? 'btn-primary' : ''}`}
-                  aria-pressed={selectedSplit === s}
-                  style={{ textTransform: 'uppercase', minWidth: 60, fontWeight: 700 }}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Variant Selector */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-muted)' }}>Biến thể:</span>
-            <div className="segmented-control" role="group" aria-label="Chọn kích thước biến thể">
-              {(['n', 's', 'm', 'l', 'x'] as const).map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  onClick={() => setSelectedVariant(v)}
-                  className={`btn btn-sm ${selectedVariant === v ? 'btn-primary' : ''}`}
-                  aria-pressed={selectedVariant === v}
-                  style={{ textTransform: 'uppercase', fontWeight: 700, minWidth: 38 }}
-                >
-                  {v}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Status Counter */}
-          <div style={{ fontSize: 12.5, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Activity size={14} color={hasImportedData ? 'var(--accent-primary)' : 'var(--text-faint)'} />
-            <span>
-              JSON đã nạp: {availableYolo8Runs.length} run YOLOv8 &middot; {availableYolo11Runs.length} run YOLO11
-            </span>
-          </div>
-        </div>
-
-        {/* Measured Run Identity Selectors */}
-        {(availableYolo8Runs.length > 0 || availableYolo11Runs.length > 0) && (
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
-              gap: 14,
-              borderTop: '1px solid var(--border-subtle)',
-              paddingTop: 12,
-              marginTop: 12,
-            }}
-          >
-            {([
-              { model: 'YOLOv8', runs: availableYolo8Runs, active: activeYolo8, select: setSelectedYolo8Id },
-              { model: 'YOLO11', runs: availableYolo11Runs, active: activeYolo11, select: setSelectedYolo11Id },
-            ]).map((item) => (
-              <div key={item.model} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-main)' }}>
-                    Lượt đo {item.model} ({item.runs.length})
-                  </span>
-                  {item.active && (
-                    <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                      {item.active.hardware || 'CPU/GPU'}
-                    </span>
-                  )}
-                </div>
-                <select
-                  className="form-control"
-                  style={{ fontSize: 12.5, padding: '6px 10px' }}
-                  value={item.active?.id ?? ''}
-                  disabled={!item.runs.length}
-                  aria-label={`Chọn lượt đo ${item.model}`}
-                  onChange={(e) => item.select(e.target.value)}
-                >
-                  {!item.runs.length && <option value="">Chưa có lượt đo</option>}
-                  {item.runs.map((run) => (
-                    <option key={run.id} value={run.id}>
-                      {run.id} &middot; {run.imgsz}px &middot; b{run.batch} &middot; {run.hardware}
-                    </option>
+      {/* 2. SOURCE VIEW 1: CANONICAL QUALITY API (Primary Measured Source) */}
+      {comparisonSource === 'canonical' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {/* Split Selector & Scope Context */}
+          <div className="card" style={{ padding: '12px 18px', marginBottom: 4 }}>
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-muted)' }}>
+                  Tập phân chia:
+                </span>
+                <div className="segmented-control" role="group" aria-label="Chọn tập phân chia chất lượng">
+                  {(['test', 'val', 'train'] as const).map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setCanonicalSplit(s)}
+                      className={`btn btn-sm ${canonicalSplit === s ? 'btn-primary' : ''}`}
+                      aria-pressed={canonicalSplit === s}
+                      style={{ textTransform: 'uppercase', minWidth: 60, fontWeight: 700 }}
+                    >
+                      {s}
+                    </button>
                   ))}
-                </select>
+                </div>
               </div>
-            ))}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span className="rd-tag">Phạm vi kiểm chuẩn: Biến thể Nano (n)</span>
+                <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                  Dữ liệu chuẩn hóa đo đạc thực tế
+                </span>
+              </div>
+            </div>
           </div>
-        )}
-      </div>
 
-      {/* 3. Prominent Mismatch Warning (Kept outside collapsibles) */}
-      {hasMismatch && activeYolo8 && activeYolo11 && (
-        <div
-          role="status"
-          style={{
-            padding: '12px 16px',
-            backgroundColor: 'var(--amber-pale)',
-            border: '1px solid var(--amber-subtle)',
-            borderRadius: 8,
-            marginBottom: 16,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            fontSize: 13,
-            color: 'var(--accent-primary)',
-          }}
-        >
-          <AlertTriangle size={18} style={{ flexShrink: 0 }} />
-          <span>
-            <strong>Lưu ý đối chuẩn:</strong> Hai lượt đo có sự khác biệt về tham số (
-            {activeYolo8.imgsz !== activeYolo11.imgsz && `độ phân giải ${activeYolo8.imgsz}px vs ${activeYolo11.imgsz}px; `}
-            {activeYolo8.batch !== activeYolo11.batch && `batch size ${activeYolo8.batch} vs ${activeYolo11.batch}; `}
-            {activeYolo8.hardware !== activeYolo11.hardware && `phần cứng ${activeYolo8.hardware} vs ${activeYolo11.hardware}; `}
-            {activeYolo8.timingMethod !== activeYolo11.timingMethod && `phương pháp đo thời gian; `}
-            ). Vui lòng đối chiếu điều kiện trước khi kết luận.
-          </span>
+          <EvaluationTargets split={canonicalSplit} />
         </div>
       )}
 
-      {/* 4. Single-Model Available Factual Notice */}
-      {isSingleModelOnly && (
-        <div
-          style={{
-            padding: '14px 18px',
-            backgroundColor: 'var(--bg-card)',
-            border: '1px solid var(--border-subtle)',
-            borderRadius: 8,
-            marginBottom: 16,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: 12,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <AlertCircle size={18} color="var(--accent-primary)" />
-            <span style={{ fontSize: 13.5, color: 'var(--text-main)' }}>
-              Chưa có kết quả <strong>{activeYolo8 ? 'YOLO11' : 'YOLOv8'}</strong> cho tập{' '}
-              <strong>{selectedSplit.toUpperCase()}</strong> và biến thể <strong>YOLO-{selectedVariant.toUpperCase()}</strong>.
-              Hệ thống hiển thị lượt đo đơn lẻ và giữ nguyên gạch ngang (—) cho mô hình còn thiếu.
-            </span>
+      {/* 3. SOURCE VIEW 2: LEGACY CUSTOM IMPORTED JSON RUNS */}
+      {comparisonSource === 'legacy' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {/* 2. Compact Segmented Control Bar: Split, Variant & Runs */}
+          <div className="card" style={{ padding: '14px 18px', marginBottom: 4 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+              {/* Split Selector */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-muted)' }}>Tập dữ liệu:</span>
+                <div className="segmented-control" role="group" aria-label="Chọn tập phân chia">
+                  {(['train', 'val', 'test'] as const).map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setSelectedSplit(s)}
+                      className={`btn btn-sm ${selectedSplit === s ? 'btn-primary' : ''}`}
+                      aria-pressed={selectedSplit === s}
+                      style={{ textTransform: 'uppercase', minWidth: 60, fontWeight: 700 }}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Variant Selector */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-muted)' }}>Biến thể:</span>
+                <div className="segmented-control" role="group" aria-label="Chọn kích thước biến thể">
+                  {(['n', 's', 'm', 'l', 'x'] as const).map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() => setSelectedVariant(v)}
+                      className={`btn btn-sm ${selectedVariant === v ? 'btn-primary' : ''}`}
+                      aria-pressed={selectedVariant === v}
+                      style={{ textTransform: 'uppercase', fontWeight: 700, minWidth: 38 }}
+                    >
+                      {v}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Export CSV button scoped to Legacy view */}
+              <button
+                className="btn btn-sm"
+                onClick={handleExportCsv}
+                disabled={!hasImportedData}
+                title="Xuất bảng đối chuẩn JSON hiện tại ra tệp CSV"
+              >
+                <Download size={14} />
+                <span>Xuất CSV (JSON tùy chỉnh)</span>
+              </button>
+            </div>
+
+            {/* Measured Run Identity Selectors */}
+            {(availableYolo8Runs.length > 0 || availableYolo11Runs.length > 0) && (
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
+                  gap: 14,
+                  borderTop: '1px solid var(--border-subtle)',
+                  paddingTop: 12,
+                  marginTop: 12,
+                }}
+              >
+                {([
+                  { model: 'YOLOv8', runs: availableYolo8Runs, active: activeYolo8, select: setSelectedYolo8Id },
+                  { model: 'YOLO11', runs: availableYolo11Runs, active: activeYolo11, select: setSelectedYolo11Id },
+                ]).map((item) => (
+                  <div key={item.model} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-main)' }}>
+                        Lượt đo {item.model} ({item.runs.length})
+                      </span>
+                      {item.active && (
+                        <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                          {item.active.hardware || 'CPU/GPU'}
+                        </span>
+                      )}
+                    </div>
+                    <select
+                      className="form-control"
+                      style={{ fontSize: 12.5, padding: '6px 10px' }}
+                      value={item.active?.id ?? ''}
+                      disabled={!item.runs.length}
+                      aria-label={`Chọn lượt đo ${item.model}`}
+                      onChange={(e) => item.select(e.target.value)}
+                    >
+                      {!item.runs.length && <option value="">Chưa có lượt đo</option>}
+                      {item.runs.map((run) => (
+                        <option key={run.id} value={run.id}>
+                          {run.id} &middot; {run.imgsz}px &middot; b{run.batch} &middot; {run.hardware}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
-          <button className="btn btn-sm btn-primary" onClick={onNavigateToExperiments}>
-            <span>Nạp kết quả kiểm định</span>
-            <ArrowRight size={13} />
-          </button>
-        </div>
-      )}
 
-      {/* 5. Zero-Data Empty State */}
-      {!hasImportedData && (
-        <div
-          style={{
-            padding: '40px 24px',
-            textAlign: 'center',
-            backgroundColor: 'var(--bg-card)',
-            border: '1px solid var(--border-subtle)',
-            borderRadius: 12,
-            marginBottom: 20,
-          }}
-        >
-          <Scale size={32} color="var(--text-muted)" style={{ margin: '0 auto 12px' }} />
-          <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 6px 0', color: 'var(--text-main)' }}>
-            Chưa có kết quả cho tập {selectedSplit.toUpperCase()} &middot; Biến thể {selectedVariant.toUpperCase()}
-          </h3>
-          <p style={{ fontSize: 13.5, color: 'var(--text-muted)', maxWidth: 520, margin: '0 auto 18px auto', lineHeight: 1.5 }}>
-            Vui lòng chọn biến thể khác hoặc nạp tệp kết quả JSON từ phiên huấn luyện trên màn hình Thực nghiệm.
-          </p>
-          <button className="btn btn-primary" onClick={onNavigateToExperiments}>
-            <span>Chuyển tới màn hình Thực nghiệm</span>
-            <ArrowRight size={14} />
-          </button>
-        </div>
-      )}
+          {/* 3. Prominent Mismatch Warning */}
+          {hasMismatch && activeYolo8 && activeYolo11 && (
+            <div
+              role="status"
+              style={{
+                padding: '12px 16px',
+                backgroundColor: 'var(--amber-pale)',
+                border: '1px solid var(--amber-subtle)',
+                borderRadius: 8,
+                marginBottom: 8,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                fontSize: 13,
+                color: 'var(--accent-primary)',
+              }}
+            >
+              <AlertTriangle size={18} style={{ flexShrink: 0 }} />
+              <span>
+                <strong>Lưu ý đối chuẩn:</strong> Hai lượt đo có sự khác biệt về tham số (
+                {activeYolo8.imgsz !== activeYolo11.imgsz && `độ phân giải ${activeYolo8.imgsz}px vs ${activeYolo11.imgsz}px; `}
+                {activeYolo8.batch !== activeYolo11.batch && `batch size ${activeYolo8.batch} vs ${activeYolo11.batch}; `}
+                {activeYolo8.hardware !== activeYolo11.hardware && `phần cứng ${activeYolo8.hardware} vs ${activeYolo11.hardware}; `}
+                {activeYolo8.timingMethod !== activeYolo11.timingMethod && `phương pháp đo thời gian; `}
+                ). Vui lòng đối chiếu điều kiện trước khi kết luận.
+              </span>
+            </div>
+          )}
 
-      {selectedVariant === 'n' ? <EvaluationTargets split={selectedSplit} /> : (
-        <p className="rs-subtitle">Bảng mục tiêu hiện có cho hai biến thể nano (N). Chọn N để xem số đo.</p>
-      )}
+          {/* 4. Single-Model Available Factual Notice */}
+          {isSingleModelOnly && (
+            <div
+              style={{
+                padding: '14px 18px',
+                backgroundColor: 'var(--bg-card)',
+                border: '1px solid var(--border-subtle)',
+                borderRadius: 8,
+                marginBottom: 8,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 12,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <AlertCircle size={18} color="var(--accent-primary)" />
+                <span style={{ fontSize: 13.5, color: 'var(--text-main)' }}>
+                  Chưa có kết quả <strong>{activeYolo8 ? 'YOLO11' : 'YOLOv8'}</strong> cho tập{' '}
+                  <strong>{selectedSplit.toUpperCase()}</strong> và biến thể <strong>YOLO-{selectedVariant.toUpperCase()}</strong>.
+                  Hệ thống hiển thị lượt đo đơn lẻ và giữ nguyên gạch ngang (—) cho mô hình còn thiếu.
+                </span>
+              </div>
+              <button className="btn btn-sm btn-primary" onClick={onNavigateToExperiments}>
+                <span>Nạp kết quả kiểm định</span>
+                <ArrowRight size={13} />
+              </button>
+            </div>
+          )}
+
+          {/* 5. Zero-Data Empty State */}
+          {!hasImportedData && (
+            <div
+              style={{
+                padding: '40px 24px',
+                textAlign: 'center',
+                backgroundColor: 'var(--bg-card)',
+                border: '1px solid var(--border-subtle)',
+                borderRadius: 12,
+                marginBottom: 12,
+              }}
+            >
+              <Scale size={32} color="var(--text-muted)" style={{ margin: '0 auto 12px' }} />
+              <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 6px 0', color: 'var(--text-main)' }}>
+                Chưa có kết quả cho tập {selectedSplit.toUpperCase()} &middot; Biến thể {selectedVariant.toUpperCase()}
+              </h3>
+              <p style={{ fontSize: 13.5, color: 'var(--text-muted)', maxWidth: 520, margin: '0 auto 18px auto', lineHeight: 1.5 }}>
+                Vui lòng chọn biến thể khác hoặc nạp tệp kết quả JSON từ phiên huấn luyện trên màn hình Thực nghiệm.
+              </p>
+              <button className="btn btn-primary" onClick={onNavigateToExperiments}>
+                <span>Chuyển tới màn hình Thực nghiệm</span>
+                <ArrowRight size={14} />
+              </button>
+            </div>
+          )}
 
       {/* 6. Primary Comparison Table */}
       <section className="card" style={{ marginBottom: 20 }} aria-label="Bảng kết quả đối chuẩn mô hình">
@@ -670,6 +744,8 @@ export const ComparisonScreen: React.FC<ComparisonScreenProps> = ({
           </div>
         </div>
       </details>
+        </div>
+      )}
 
       {/* 8. Guidelines Disclosure */}
       <details className="rs-collapsible">

@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { ImportedRun } from '../types/experiments';
+import { SplitType } from '../types/dataset';
 import { Activity, AlertTriangle, CheckCircle2, Download, FileText } from 'lucide-react';
 import { MetricDelta } from './MetricDelta';
 import { calculateF1 } from '../utils/metricDelta';
@@ -11,6 +12,7 @@ import {
   formatModelName,
   getPhaseLabel,
 } from './TrainingProgress';
+import './research-display.css';
 
 export type { CurrentTrainingState, EpochMetrics, ModelQueueItem };
 
@@ -21,14 +23,53 @@ const formatRate = (val: number | null | undefined): string => {
 
 interface LocalRunsTableProps {
   runs: ImportedRun[];
+  models?: {
+    run: string;
+    config: { model: string; epochsCompleted: number };
+    analysis?: {
+      benchmark: { meanMs: number; p95Ms: number; fps: number };
+      worstCases: { image: string; errors: number; preview?: string }[];
+    } | null;
+  }[];
 }
 
-const LocalRunsTable: React.FC<LocalRunsTableProps> = ({ runs }) => {
+const LocalRunsTable: React.FC<LocalRunsTableProps> = ({ runs, models }) => {
+  // Determine default split: default TEST if present, then VAL, then TRAIN
+  const defaultSplit = useMemo<SplitType>(() => {
+    if (runs.some((r) => r.split === 'test')) return 'test';
+    if (runs.some((r) => r.split === 'val')) return 'val';
+    if (runs.some((r) => r.split === 'train')) return 'train';
+    return 'test';
+  }, [runs]);
+
+  const [selectedSplit, setSelectedSplit] = useState<SplitType>(defaultSplit);
+  const [selectedModel, setSelectedModel] = useState<'YOLOv8' | 'YOLO11'>(runs[0]?.model || 'YOLOv8');
+  const [selectedVariant, setSelectedVariant] = useState('n');
+  const [selectedRunId, setSelectedRunId] = useState('');
   const [referenceRunId, setReferenceRunId] = useState<string>('');
 
+  // Filter runs strictly by selected split and selected model family
+  const filteredRuns = useMemo(() => {
+    return runs.filter((r) => {
+      const matchSplit = r.split.toLowerCase() === selectedSplit.toLowerCase();
+      const matchModel = r.model.toLowerCase() === selectedModel.toLowerCase();
+      return matchSplit && matchModel && r.variant === selectedVariant;
+    });
+  }, [runs, selectedSplit, selectedModel, selectedVariant]);
+
+  const activeRun = filteredRuns.find(r => r.id === selectedRunId) || filteredRuns[0] || null;
+  const visibleRuns = activeRun ? [activeRun] : [];
+
+  // Reset stale reference run if filtering invalidates it
+  useEffect(() => {
+    if (referenceRunId && !filteredRuns.some((r) => r.id === referenceRunId)) {
+      setReferenceRunId('');
+    }
+  }, [filteredRuns, referenceRunId]);
+
   const refRun = useMemo(
-    () => runs.find((r) => r.id === referenceRunId) || null,
-    [runs, referenceRunId]
+    () => filteredRuns.find((r) => r.id === referenceRunId) || null,
+    [filteredRuns, referenceRunId]
   );
 
   const refF1 = useMemo(
@@ -36,11 +77,95 @@ const LocalRunsTable: React.FC<LocalRunsTableProps> = ({ runs }) => {
     [refRun]
   );
 
+  // Filter models so YOLOv8 analysis is never shown under YOLO11 filter
+  const filteredModels = useMemo(() => {
+    if (!models || !Array.isArray(models)) return [];
+    if (!activeRun) return [];
+    return models.filter(m => m.run === activeRun.id.replace(/-(train|val|test)$/, ''));
+  }, [models, activeRun]);
+
   return (
-    <div className="local-runs-table-wrapper" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      {/* Explicit Reference Selector for Same-Model/Split/Variant Delta Comparison */}
+    <div className="local-runs-table-wrapper" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {/* 1. Explicit Filter Controls: Model & Split */}
       <div
-        className="et-same-model-controls"
+        className="rd-context-bar"
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+          background: 'var(--rd-bg-surface, #f8fafc)',
+          borderColor: 'var(--rd-border-light, #e2e8f0)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+          {/* Split Controls */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--rd-text-muted)' }}>Tập phân chia:</span>
+            <div className="rd-segmented-bar" role="group" aria-label="Chọn tập phân chia dữ liệu">
+              {(['test', 'val', 'train'] as const).map((s) => {
+                const count = runs.filter(r => r.split === s && r.model === selectedModel && r.variant === selectedVariant).length;
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    className={`rd-segmented-btn ${selectedSplit === s ? 'is-active' : ''}`}
+                    aria-pressed={selectedSplit === s}
+                    onClick={() => setSelectedSplit(s)}
+                    style={{ textTransform: 'uppercase', minWidth: 62 }}
+                  >
+                    <span>{s}</span>
+                    <span style={{ fontSize: 10.5, opacity: 0.8 }}>({count})</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Model Controls */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--rd-text-muted)' }}>Mô hình:</span>
+            <div className="rd-segmented-bar" role="group" aria-label="Lọc dòng mô hình">
+              {(
+                [
+                  { id: 'YOLOv8', label: 'YOLOv8' },
+                  { id: 'YOLO11', label: 'YOLO11' },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  className={`rd-segmented-btn ${selectedModel === m.id ? 'is-active' : ''}`}
+                  aria-pressed={selectedModel === m.id}
+                  onClick={() => setSelectedModel(m.id)}
+                >
+                  <span>{m.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <label className="rd-inline-filter">Biến thể
+          <select className="rd-select" value={selectedVariant} onChange={e => { setSelectedVariant(e.target.value); setSelectedRunId(''); setReferenceRunId(''); }} aria-label="Chọn biến thể kết quả cục bộ">
+            {['n', 's', 'm', 'l', 'x'].map(v => <option key={v} value={v}>{v.toUpperCase()}</option>)}
+          </select>
+        </label>
+        <label className="rd-inline-filter">Lượt đo
+          <select className="rd-select" value={activeRun?.id || ''} onChange={e => setSelectedRunId(e.target.value)} aria-label="Chọn lượt đo cục bộ" disabled={!filteredRuns.length}>
+            {!filteredRuns.length && <option value="">Chưa có dữ liệu</option>}
+            {filteredRuns.map(r => <option key={r.id} value={r.id}>{r.id}</option>)}
+          </select>
+        </label>
+        {/* Observed Source Label */}
+        <div style={{ fontSize: 11.5, color: 'var(--rd-text-muted)' }}>
+          <span>Nguồn: Kết quả đánh giá tại máy · {selectedModel}{selectedVariant} · {selectedSplit.toUpperCase()}</span>
+        </div>
+      </div>
+
+      {/* 2. Scoped Reference Selector */}
+      <div
         style={{
           display: 'flex',
           flexWrap: 'wrap',
@@ -48,139 +173,280 @@ const LocalRunsTable: React.FC<LocalRunsTableProps> = ({ runs }) => {
           justifyContent: 'space-between',
           gap: 10,
           padding: '8px 12px',
-          background: 'var(--surface-secondary, #fffbeb)',
-          border: '1px solid var(--border-light, #fde68a)',
+          background: 'var(--rd-amber-50, #fffbeb)',
+          border: '1px solid var(--rd-amber-200, #fde68a)',
           borderRadius: 6,
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <label htmlFor="local-ref-run-selector" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-main)' }}>
+          <label htmlFor="local-ref-run-selector" style={{ fontSize: 12, fontWeight: 700, color: 'var(--rd-amber-900)' }}>
             Mốc đối chiếu tham chiếu:
           </label>
           <select
             id="local-ref-run-selector"
-            className="form-control"
-            style={{ fontSize: 12, padding: '4px 8px', maxWidth: 360 }}
+            className="rd-select"
+            style={{ fontSize: 12, padding: '6px 10px', maxWidth: '100%', minHeight: 44 }}
             value={referenceRunId}
             onChange={(e) => setReferenceRunId(e.target.value)}
-            aria-label="Chọn lượt đo làm mốc tham chiếu đối chiếu"
+            aria-label="Chọn lượt đo trong tập hiện tại làm mốc tham chiếu đối chiếu"
           >
             <option value="">-- Không chọn mốc tham chiếu --</option>
-            {runs.map((r) => (
+            {filteredRuns.map((r) => (
               <option key={r.id} value={r.id}>
-                {r.model}{r.variant} &middot; {r.split.toUpperCase()} &middot; {r.id}
+                {r.model}{r.variant} &middot; {r.id} ({r.hardware || 'CPU/GPU'})
               </option>
             ))}
           </select>
         </div>
-        {refRun && (
-          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-            Đang so sánh các lượt đo cùng mô hình ({refRun.model}{refRun.variant}) &amp; tập ({refRun.split.toUpperCase()})
+
+        {refRun ? (
+          <span style={{ fontSize: 11.5, color: 'var(--rd-amber-800)', fontWeight: 500 }}>
+            Đang so sánh delta với <strong>{refRun.model}{refRun.variant}</strong> ({refRun.id}) trên tập <strong>{refRun.split.toUpperCase()}</strong>
+          </span>
+        ) : (
+          <span style={{ fontSize: 11.5, color: 'var(--rd-text-muted)' }}>
+            Chọn một mốc để xem chênh lệch delta ngay bên dưới từng chỉ số
           </span>
         )}
       </div>
 
-      <div className="data-table-container">
-        <table className="data-table">
+      {/* 3. Compact Primary Table (7 Primary Columns, Delta Stacked Directly Under Metric) */}
+      <div className="rd-table-container" tabIndex={0} aria-label="Bảng kết quả đo lường tại máy">
+        <table className="rd-table">
           <thead>
             <tr>
-              <th>Mô hình</th>
-              <th>Tập</th>
-              <th>Precision</th>
-              <th>Recall</th>
-              <th>F1-Score</th>
-              <th>mAP@50</th>
-              <th>mAP@50-95</th>
-              <th>Δ mAP@50</th>
-              <th>Δ F1-Score</th>
-              <th>Tệp gốc</th>
+              <th className="rd-sticky-col" style={{ width: '22%' }}>Mô hình &amp; Lượt chạy</th>
+              <th style={{ width: '13%' }}>Precision</th>
+              <th style={{ width: '13%' }}>Recall</th>
+              <th style={{ width: '13%' }}>F1-Score</th>
+              <th style={{ width: '13%' }}>mAP@50</th>
+              <th style={{ width: '13%' }}>mAP@50-95</th>
+              <th style={{ width: '13%' }}>Nguồn &amp; Tệp đo</th>
             </tr>
           </thead>
           <tbody>
-            {runs.map((run) => {
-              const runF1 = calculateF1(run.metrics.precision, run.metrics.recall);
-              const isRef = refRun && run.id === refRun.id;
-              const isCompatible =
-                refRun &&
-                run.model === refRun.model &&
-                run.variant === refRun.variant &&
-                run.split === refRun.split;
+            {visibleRuns.length > 0 ? (
+              visibleRuns.map((run) => {
+                const runF1 = calculateF1(run.metrics.precision, run.metrics.recall);
+                const isRef = refRun && run.id === refRun.id;
 
-              return (
-                <tr key={run.id}>
-                  <td>
-                    <span className="mono" style={{ fontWeight: 600 }}>
-                      {run.model}{run.variant}
-                    </span>
-                  </td>
-                  <td>
-                    <span className={`badge badge-${run.split}`} style={{ textTransform: 'uppercase' }}>
-                      {run.split}
-                    </span>
-                  </td>
-                  <td className="mono">{formatRate(run.metrics.precision)}</td>
-                  <td className="mono">{formatRate(run.metrics.recall)}</td>
-                  <td className="mono">{formatRate(runF1)}</td>
-                  <td className="mono" style={{ fontWeight: 600 }}>{formatRate(run.metrics.map50)}</td>
-                  <td className="mono">{formatRate(run.metrics.map5095)}</td>
-                  <td>
-                    {!refRun ? (
-                      <span className="em-dash" style={{ color: 'var(--text-faint)' }}>&mdash;</span>
-                    ) : isRef ? (
-                      <span className="badge" style={{ fontSize: 10.5, fontWeight: 700 }}>Mốc chuẩn</span>
-                    ) : !isCompatible ? (
-                      <span style={{ fontSize: 11, color: 'var(--text-muted)' }} title="Khác mô hình, biến thể hoặc tập phân chia">
-                        Khác điều kiện
-                      </span>
-                    ) : (
-                      <MetricDelta
-                        current={run.metrics.map50}
-                        previous={refRun.metrics.map50}
-                        direction="higher"
-                        unit="rate"
-                        metricId="map50"
-                        showLabel={false}
-                        referenceLabel={`so với ${refRun.id}`}
-                      />
-                    )}
-                  </td>
-                  <td>
-                    {!refRun ? (
-                      <span className="em-dash" style={{ color: 'var(--text-faint)' }}>&mdash;</span>
-                    ) : isRef ? (
-                      <span className="badge" style={{ fontSize: 10.5, fontWeight: 700 }}>Mốc chuẩn</span>
-                    ) : !isCompatible ? (
-                      <span style={{ fontSize: 11, color: 'var(--text-muted)' }} title="Khác mô hình, biến thể hoặc tập phân chia">
-                        Khác điều kiện
-                      </span>
-                    ) : (
-                      <MetricDelta
-                        current={runF1}
-                        previous={refF1}
-                        direction="higher"
-                        unit="rate"
-                        metricId="f1"
-                        showLabel={false}
-                        referenceLabel={`so với ${refRun.id}`}
-                      />
-                    )}
-                  </td>
-                  <td>
-                    <a
-                      href={`/api/artifacts/${encodeURIComponent(run.id.replace(/-(train|val|test)$/, ''))}/metrics-${run.split}.json`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="local-exp-json-link"
-                    >
-                      metrics-{run.split}.json
-                    </a>
-                  </td>
-                </tr>
-              );
-            })}
+                return (
+                  <tr key={run.id}>
+                    {/* Sticky Column: Model & Run Identity */}
+                    <td className="rd-sticky-col">
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span className="mono" style={{ fontWeight: 700, fontSize: 13, color: 'var(--rd-text-main)' }}>
+                            {run.model}{run.variant}
+                          </span>
+                          <span className={`badge badge-${run.split}`} style={{ textTransform: 'uppercase', fontSize: 10 }}>
+                            {run.split}
+                          </span>
+                          {isRef && (
+                            <span className="badge" style={{ fontSize: 10, fontWeight: 700, backgroundColor: '#fef3c7', color: '#92400e' }}>
+                              Mốc chuẩn
+                            </span>
+                          )}
+                        </div>
+                        <span className="mono" style={{ fontSize: 11, color: 'var(--rd-text-muted)' }}>
+                          {run.id}
+                        </span>
+                      </div>
+                    </td>
+
+                    {/* Precision + Delta */}
+                    <td>
+                      <div className="rd-cell-stack">
+                        <span className="rd-cell-val">{formatRate(run.metrics.precision)}</span>
+                        {refRun && !isRef && (
+                          <div className="rd-cell-delta">
+                            <MetricDelta
+                              current={run.metrics.precision}
+                              previous={refRun.metrics.precision}
+                              direction="higher"
+                              unit="rate"
+                              metricId="precision"
+                              showLabel={false}
+                              referenceLabel={`vs ${refRun.id}`}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </td>
+
+                    {/* Recall + Delta */}
+                    <td>
+                      <div className="rd-cell-stack">
+                        <span className="rd-cell-val">{formatRate(run.metrics.recall)}</span>
+                        {refRun && !isRef && (
+                          <div className="rd-cell-delta">
+                            <MetricDelta
+                              current={run.metrics.recall}
+                              previous={refRun.metrics.recall}
+                              direction="higher"
+                              unit="rate"
+                              metricId="recall"
+                              showLabel={false}
+                              referenceLabel={`vs ${refRun.id}`}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </td>
+
+                    {/* F1-Score + Delta */}
+                    <td>
+                      <div className="rd-cell-stack">
+                        <span className="rd-cell-val">{formatRate(runF1)}</span>
+                        {refRun && !isRef && (
+                          <div className="rd-cell-delta">
+                            <MetricDelta
+                              current={runF1}
+                              previous={refF1}
+                              direction="higher"
+                              unit="rate"
+                              metricId="f1"
+                              showLabel={false}
+                              referenceLabel={`vs ${refRun.id}`}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </td>
+
+                    {/* mAP@50 + Delta */}
+                    <td>
+                      <div className="rd-cell-stack">
+                        <span className="rd-cell-val" style={{ fontWeight: 700 }}>
+                          {formatRate(run.metrics.map50)}
+                        </span>
+                        {refRun && !isRef && (
+                          <div className="rd-cell-delta">
+                            <MetricDelta
+                              current={run.metrics.map50}
+                              previous={refRun.metrics.map50}
+                              direction="higher"
+                              unit="rate"
+                              metricId="map50"
+                              showLabel={false}
+                              referenceLabel={`vs ${refRun.id}`}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </td>
+
+                    {/* mAP@50-95 + Delta */}
+                    <td>
+                      <div className="rd-cell-stack">
+                        <span className="rd-cell-val" style={{ color: 'var(--rd-amber-800)', fontWeight: 600 }}>
+                          {formatRate(run.metrics.map5095)}
+                        </span>
+                        {refRun && !isRef && (
+                          <div className="rd-cell-delta">
+                            <MetricDelta
+                              current={run.metrics.map5095}
+                              previous={refRun.metrics.map5095}
+                              direction="higher"
+                              unit="rate"
+                              metricId="map5095"
+                              showLabel={false}
+                              referenceLabel={`vs ${refRun.id}`}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </td>
+
+                    {/* Source File & Specs */}
+                    <td>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                        <a
+                          href={`/api/artifacts/${encodeURIComponent(run.id.replace(/-(train|val|test)$/, ''))}/metrics-${run.split}.json`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="local-exp-json-link"
+                          style={{ fontSize: 11.5 }}
+                        >
+                          metrics-{run.split}.json
+                        </a>
+                        <span style={{ fontSize: 10.5, color: 'var(--rd-text-muted)' }}>
+                          {run.hardware || 'CPU/GPU'} &middot; {run.imgsz}px
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
+            ) : (
+              <tr>
+                <td colSpan={7} style={{ textAlign: 'center', padding: '24px 12px', color: 'var(--rd-text-muted)' }}>
+                  Chưa có lượt đo {selectedModel}{selectedVariant} trên tập {selectedSplit.toUpperCase()}.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
+
+      {/* 4. Model Analysis Collapsibles (Scoped to Selected Model - YOLOv8 analysis not displayed under YOLO11 filter) */}
+      {filteredModels.map((item) => (
+        <details key={item.run} className="rs-collapsible" style={{ marginTop: 8 }}>
+          <summary>
+            {item.config.model === 'yolov8' ? 'YOLOv8n' : 'YOLO11n'} &middot; {item.config.epochsCompleted} epoch &middot; Biểu đồ và phân tích lỗi
+          </summary>
+          <div className="rs-collapsible-content">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 16, marginBottom: 16 }}>
+              <div>
+                <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 6 }}>
+                  Đường cong huấn luyện (Loss &amp; mAP)
+                </div>
+                <img
+                  src={`/api/artifacts/${item.run}/results.png`}
+                  alt={`Đường cong huấn luyện và validation ${item.config.model}`}
+                  style={{ width: '100%', borderRadius: 8, border: '1px solid var(--border-main)' }}
+                  loading="lazy"
+                />
+              </div>
+              {selectedSplit === 'test' && <div>
+                <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 6 }}>
+                  Ma trận nhầm lẫn · TEST (tệp của lượt huấn luyện này)
+                </div>
+                <img
+                  src={`/api/artifacts/${item.run}/evaluation_test/confusion_matrix_normalized.png`}
+                  alt={`Ma trận nhầm lẫn trên tập test ${item.config.model}`}
+                  style={{ width: '100%', borderRadius: 8, border: '1px solid var(--border-main)' }}
+                  loading="lazy"
+                />
+              </div>}
+            </div>
+
+            {selectedSplit === 'test' && item.analysis && (
+              <>
+                <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '0 0 12px 0' }}>
+                  Suy luận predict thực tế (batch=1): <strong>{item.analysis.benchmark.meanMs.toFixed(1)} ms/ảnh</strong>; p95{' '}
+                  <strong>{item.analysis.benchmark.p95Ms.toFixed(1)} ms</strong> (~{item.analysis.benchmark.fps.toFixed(1)} ảnh/s). Không tính đọc ảnh và HTTP.
+                </p>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 12 }}>
+                  {item.analysis.worstCases.filter((row) => row.preview).map((row) => (
+                    <figure key={row.image} style={{ margin: 0, background: '#ffffff', border: '1px solid var(--border-main)', borderRadius: 8, padding: 8 }}>
+                      <img
+                        src={`/api/artifacts/${item.run}/error-analysis/${row.preview}`}
+                        alt={`Ảnh ${row.image}: ground truth và dự đoán`}
+                        style={{ width: '100%', borderRadius: 4, display: 'block' }}
+                        loading="lazy"
+                      />
+                      <figcaption style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
+                        Ảnh {row.image} &middot; {row.errors} lỗi lệch hộp hoặc phân lớp
+                      </figcaption>
+                    </figure>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </details>
+      ))}
     </div>
   );
 };
@@ -380,69 +646,8 @@ export const LocalExperiments: React.FC<LocalExperimentsProps> = ({
             Kết quả tự động cập nhật sau khi mô hình hoàn thành đánh giá. Các tệp nhập thủ công được hiển thị ở bảng bên dưới.
           </p>
 
-          {/* Runs Table */}
-          {runs.length > 0 && (
-            <LocalRunsTable runs={runs} />
-          )}
-
-          {/* Model Analysis Collapsibles */}
-          {state?.models?.map(item => (
-            <details key={item.run} className="rs-collapsible" style={{ marginTop: 12 }}>
-              <summary>
-                {item.config.model === 'yolov8' ? 'YOLOv8n' : 'YOLO11n'} · {item.config.epochsCompleted} epoch · Biểu đồ và phân tích lỗi
-              </summary>
-              <div className="rs-collapsible-content">
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 16, marginBottom: 16 }}>
-                  <div>
-                    <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 6 }}>
-                      Đường cong huấn luyện (Loss & mAP)
-                    </div>
-                    <img
-                      src={`/api/artifacts/${item.run}/results.png`}
-                      alt="Đường cong huấn luyện và validation"
-                      style={{ width: '100%', borderRadius: 8, border: '1px solid var(--border-main)' }}
-                      loading="lazy"
-                    />
-                  </div>
-                  <div>
-                    <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 6 }}>
-                      Ma trận nhầm lẫn (Normalized Confusion Matrix)
-                    </div>
-                    <img
-                      src={`/api/artifacts/${item.run}/evaluation_test/confusion_matrix_normalized.png`}
-                      alt="Ma trận nhầm lẫn trên tập test"
-                      style={{ width: '100%', borderRadius: 8, border: '1px solid var(--border-main)' }}
-                      loading="lazy"
-                    />
-                  </div>
-                </div>
-
-                {item.analysis && (
-                  <>
-                    <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '0 0 12px 0' }}>
-                      Suy luận predict thực tế (batch=1): <strong>{item.analysis.benchmark.meanMs.toFixed(1)} ms/ảnh</strong>; p95{' '}
-                      <strong>{item.analysis.benchmark.p95Ms.toFixed(1)} ms</strong> (~{item.analysis.benchmark.fps.toFixed(1)} ảnh/s). Không tính đọc ảnh và HTTP.
-                    </p>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 12 }}>
-                      {item.analysis.worstCases.filter(row => row.preview).map(row => (
-                        <figure key={row.image} style={{ margin: 0, background: '#ffffff', border: '1px solid var(--border-main)', borderRadius: 8, padding: 8 }}>
-                          <img
-                            src={`/api/artifacts/${item.run}/error-analysis/${row.preview}`}
-                            alt={`Ảnh ${row.image}: ground truth và dự đoán`}
-                            style={{ width: '100%', borderRadius: 4, display: 'block' }}
-                            loading="lazy"
-                          />
-                          <figcaption style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
-                            Ảnh {row.image} · {row.errors} lỗi lệch hộp hoặc phân lớp
-                          </figcaption>
-                        </figure>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
-            </details>
-          ))}
+          {/* Runs Table with Model/Split Filter and Scoped Analysis */}
+          <LocalRunsTable runs={runs} models={state?.models} />
 
           {/* Completed Reports Bar */}
           {isCompletedWorkflow && (
@@ -547,69 +752,8 @@ export const LocalExperiments: React.FC<LocalExperimentsProps> = ({
         Kết quả tự động cập nhật sau khi mô hình hoàn thành đánh giá. Các tệp nhập thủ công được hiển thị ở bảng bên dưới.
       </p>
 
-      {/* Runs Table */}
-      {runs.length > 0 && (
-        <LocalRunsTable runs={runs} />
-      )}
-
-      {/* Model Analysis Collapsibles */}
-      {state?.models?.map(item => (
-        <details key={item.run} className="rs-collapsible" style={{ marginTop: 12 }}>
-          <summary>
-            {item.config.model === 'yolov8' ? 'YOLOv8n' : 'YOLO11n'} · {item.config.epochsCompleted} epoch · Biểu đồ và phân tích lỗi
-          </summary>
-          <div className="rs-collapsible-content">
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 16, marginBottom: 16 }}>
-              <div>
-                <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 6 }}>
-                  Đường cong huấn luyện (Loss & mAP)
-                </div>
-                <img
-                  src={`/api/artifacts/${item.run}/results.png`}
-                  alt="Đường cong huấn luyện và validation"
-                  style={{ width: '100%', borderRadius: 8, border: '1px solid var(--border-main)' }}
-                  loading="lazy"
-                />
-              </div>
-              <div>
-                <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 6 }}>
-                  Ma trận nhầm lẫn (Normalized Confusion Matrix)
-                </div>
-                <img
-                  src={`/api/artifacts/${item.run}/evaluation_test/confusion_matrix_normalized.png`}
-                  alt="Ma trận nhầm lẫn trên tập test"
-                  style={{ width: '100%', borderRadius: 8, border: '1px solid var(--border-main)' }}
-                  loading="lazy"
-                />
-              </div>
-            </div>
-
-            {item.analysis && (
-              <>
-                <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '0 0 12px 0' }}>
-                  Suy luận predict thực tế (batch=1): <strong>{item.analysis.benchmark.meanMs.toFixed(1)} ms/ảnh</strong>; p95{' '}
-                  <strong>{item.analysis.benchmark.p95Ms.toFixed(1)} ms</strong> (~{item.analysis.benchmark.fps.toFixed(1)} ảnh/s). Không tính đọc ảnh và HTTP.
-                </p>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 12 }}>
-                  {item.analysis.worstCases.filter(row => row.preview).map(row => (
-                    <figure key={row.image} style={{ margin: 0, background: '#ffffff', border: '1px solid var(--border-main)', borderRadius: 8, padding: 8 }}>
-                      <img
-                        src={`/api/artifacts/${item.run}/error-analysis/${row.preview}`}
-                        alt={`Ảnh ${row.image}: ground truth và dự đoán`}
-                        style={{ width: '100%', borderRadius: 4, display: 'block' }}
-                        loading="lazy"
-                      />
-                      <figcaption style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
-                        Ảnh {row.image} · {row.errors} lỗi lệch hộp hoặc phân lớp
-                      </figcaption>
-                    </figure>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-        </details>
-      ))}
+      {/* Runs Table with Model/Split Filter and Scoped Analysis */}
+      <LocalRunsTable runs={runs} models={state?.models} />
 
       {/* Completed Reports */}
       {isCompleted && (

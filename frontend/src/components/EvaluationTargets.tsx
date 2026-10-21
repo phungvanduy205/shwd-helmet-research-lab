@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { getMetricDirection, canCompareSpeed } from '../utils/metricDelta';
 import { MetricDelta } from './MetricDelta';
 import './evaluation-targets.css';
+import './research-display.css';
 
 export type EvaluationSplit = 'train' | 'val' | 'test';
 
@@ -74,6 +75,9 @@ export interface QualityApiResponse {
   reports?: QualityReport[];
 }
 
+export type EvaluationMode = 'two-models' | 'before-after';
+export type MetricCategory = 'summary' | 'per_class' | 'operation' | 'all';
+
 export function isSafeRelativeUrl(url: unknown): url is string {
   if (typeof url !== 'string') return false;
   const trimmed = url.trim();
@@ -117,7 +121,8 @@ function sanitizeRun(raw: any): QualityRun | null {
   }
 
   const rows: MetricRow[] = Array.isArray(raw.rows)
-    ? raw.rows.slice(0, 64)
+    ? raw.rows
+        .slice(0, 64)
         .filter((r: any) => r && typeof r === 'object' && typeof r.id === 'string')
         .map((r: any): MetricRow => ({
           id: String(r.id),
@@ -126,7 +131,9 @@ function sanitizeRun(raw: any): QualityRun | null {
           value: typeof r.value === 'number' && Number.isFinite(r.value) ? r.value : null,
           target: typeof r.target === 'string' ? r.target : '—',
           unit: (['percent', 'pp', 'ms', 'fps'].includes(r.unit) ? r.unit : 'percent') as MetricRow['unit'],
-          status: (typeof r.value === 'number' && Number.isFinite(r.value) && ['pass', 'fail', 'missing'].includes(r.status) ? r.status : 'missing') as MetricRow['status'],
+          status: (typeof r.value === 'number' && Number.isFinite(r.value) && ['pass', 'fail', 'missing'].includes(r.status)
+            ? r.status
+            : 'missing') as MetricRow['status'],
           detail: typeof r.detail === 'string' ? r.detail : '',
         }))
     : [];
@@ -145,10 +152,19 @@ function sanitizeRun(raw: any): QualityRun | null {
     raw.confusion &&
     typeof raw.confusion === 'object' &&
     Array.isArray(raw.confusion.labels) &&
-    Array.isArray(raw.confusion.counts) && raw.confusion.counts.length === 3 && raw.confusion.labels.length === 3 &&
-    raw.confusion.axes?.rows === 'predicted' && raw.confusion.axes?.columns === 'true' &&
-    typeof raw.confusion.confidence === 'number' && Number.isFinite(raw.confusion.confidence) && raw.confusion.confidence >= 0 && raw.confusion.confidence <= 1 &&
-    typeof raw.confusion.matchingIoU === 'number' && Number.isFinite(raw.confusion.matchingIoU) && raw.confusion.matchingIoU > 0 && raw.confusion.matchingIoU <= 1
+    Array.isArray(raw.confusion.counts) &&
+    raw.confusion.counts.length === 3 &&
+    raw.confusion.labels.length === 3 &&
+    raw.confusion.axes?.rows === 'predicted' &&
+    raw.confusion.axes?.columns === 'true' &&
+    typeof raw.confusion.confidence === 'number' &&
+    Number.isFinite(raw.confusion.confidence) &&
+    raw.confusion.confidence >= 0 &&
+    raw.confusion.confidence <= 1 &&
+    typeof raw.confusion.matchingIoU === 'number' &&
+    Number.isFinite(raw.confusion.matchingIoU) &&
+    raw.confusion.matchingIoU > 0 &&
+    raw.confusion.matchingIoU <= 1
   ) {
     const countsValid = raw.confusion.counts.every(
       (row: any) => Array.isArray(row) && row.length === 3 && row.every((c: any) => Number.isSafeInteger(c) && c >= 0)
@@ -161,14 +177,8 @@ function sanitizeRun(raw: any): QualityRun | null {
           rows: typeof raw.confusion.axes?.rows === 'string' ? raw.confusion.axes.rows : 'Dự đoán (Predicted)',
           columns: typeof raw.confusion.axes?.columns === 'string' ? raw.confusion.axes.columns : 'Thực tế (Ground Truth)',
         },
-        confidence:
-          typeof raw.confusion.confidence === 'number' && Number.isFinite(raw.confusion.confidence)
-            ? raw.confusion.confidence
-            : raw.confusion.confidence,
-        matchingIoU:
-          typeof raw.confusion.matchingIoU === 'number' && Number.isFinite(raw.confusion.matchingIoU)
-            ? raw.confusion.matchingIoU
-            : raw.confusion.matchingIoU,
+        confidence: raw.confusion.confidence,
+        matchingIoU: raw.confusion.matchingIoU,
       };
     }
   }
@@ -188,9 +198,7 @@ function sanitizeRun(raw: any): QualityRun | null {
     split: raw.split,
     checkpointSha256: typeof raw.checkpointSha256 === 'string' ? raw.checkpointSha256 : undefined,
     trainedEpochs:
-      typeof raw.trainedEpochs === 'number' && Number.isFinite(raw.trainedEpochs)
-        ? raw.trainedEpochs
-        : undefined,
+      typeof raw.trainedEpochs === 'number' && Number.isFinite(raw.trainedEpochs) ? raw.trainedEpochs : undefined,
     metadata: {
       scope: typeof raw.metadata?.scope === 'string' ? raw.metadata.scope : undefined,
       hardware: typeof raw.metadata?.hardware === 'string' ? raw.metadata.hardware : undefined,
@@ -222,14 +230,79 @@ export function formatMetricValue(value: number | null, unit: MetricRow['unit'])
 
 export function isNoHelmetRecall(id: string, label: string): boolean {
   const text = `${id} ${label}`.toLowerCase();
-  return text.includes('recall') && (
-    text.includes('nohelmet') ||
-    text.includes('no_helmet') ||
-    text.includes('không đội mũ') ||
-    text.includes('khong doi mu') ||
-    text.includes('person_recall') ||
-    text.includes('recall_person')
+  return (
+    text.includes('recall') &&
+    (text.includes('nohelmet') ||
+      text.includes('no_helmet') ||
+      text.includes('không đội mũ') ||
+      text.includes('khong doi mu') ||
+      text.includes('person_recall') ||
+      text.includes('recall_person'))
   );
+}
+
+export function isOperationMetric(id: string, label: string, group?: string, unit?: string): boolean {
+  const g = (group || '').toLowerCase();
+  const i = id.toLowerCase();
+  const l = label.toLowerCase();
+  const u = (unit || '').toLowerCase();
+  return (
+    g === 'operation' ||
+    g.includes('vận hành') ||
+    u === 'ms' ||
+    u === 'fps' ||
+    i.includes('latency') ||
+    i.includes('fps') ||
+    i.includes('speed') ||
+    l.includes('độ trễ') ||
+    l.includes('tốc độ') ||
+    l.includes('thời gian') ||
+    l.includes('suy luận')
+  );
+}
+
+export function isPerClassMetric(id: string, label: string, group?: string): boolean {
+  const g = (group || '').toLowerCase();
+  const i = id.toLowerCase();
+  const l = label.toLowerCase();
+  return (
+    g === 'per_class' ||
+    g.includes('lớp') ||
+    g.includes('class') ||
+    i.includes('hat') ||
+    i.includes('person') ||
+    i.includes('no_helmet') ||
+    i.includes('nohelmet') ||
+    l.includes('lớp 0') ||
+    l.includes('lớp 1') ||
+    l.includes('mũ') ||
+    l.includes('người')
+  );
+}
+
+export function matchesCategory(
+  id: string,
+  label: string,
+  group: string,
+  unit: string,
+  category: MetricCategory
+): boolean {
+  if (category === 'all') return true;
+
+  const isOp = isOperationMetric(id, label, group, unit) || group === 'test';
+  const isClass = isPerClassMetric(id, label, group);
+
+  if (category === 'operation') {
+    return isOp;
+  }
+  if (category === 'per_class') {
+    return isClass;
+  }
+  if (category === 'summary') {
+    if (isOp || isClass) return false;
+    return true;
+  }
+  return true;
 }
 
 export function getRowPriority(id: string, label: string): number {
@@ -253,7 +326,7 @@ export function StatusBadge({ status }: { status: MetricRow['status'] }) {
               clipRule="evenodd"
             />
           </svg>
-          <span>Đạt mục tiêu</span>
+          <span>Đạt</span>
         </span>
       );
     case 'fail':
@@ -311,11 +384,11 @@ export function ConfusionMatrixView({
         </h4>
         <div className="et-confusion-meta">
           <span>
-            Ngưỡng tin cậy (Confidence): <strong>{confidence.toFixed(3)}</strong>
+            Confidence: <strong>{confidence.toFixed(3)}</strong>
           </span>
           {' | '}
           <span>
-            IoU khớp: <strong>{matchingIoU.toFixed(2)}</strong>
+            IoU: <strong>{matchingIoU.toFixed(2)}</strong>
           </span>
         </div>
       </div>
@@ -406,14 +479,21 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
   const [error, setError] = useState<string | null>(null);
   const [fetchCounter, setFetchCounter] = useState<number>(0);
 
+  // Active comparison mode: 'two-models' (cross-model) vs 'before-after' (same-model)
+  const [mode, setMode] = useState<EvaluationMode>('two-models');
+
+  // Category filter: 'summary' (aggregate + nohelmet recall), 'per_class', 'operation', 'all'
+  const [category, setCategory] = useState<MetricCategory>('summary');
+
+  // Run selections
   const [selectedV8Id, setSelectedV8Id] = useState<string>('');
   const [selectedV11Id, setSelectedV11Id] = useState<string>('');
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
 
+  // Same-model selections
   const [sameModelFamily, setSameModelFamily] = useState<'v8' | 'v11'>('v8');
   const [sameModelPriorId, setSameModelPriorId] = useState<string>('');
   const [sameModelCurrentId, setSameModelCurrentId] = useState<string>('');
-  const [sameModelOpen, setSameModelOpen] = useState<boolean>(false);
 
   const handleRetry = useCallback(() => {
     setFetchCounter((c) => c + 1);
@@ -490,7 +570,7 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
     return apiData.runs.filter((r) => r.split.toLowerCase() === split.toLowerCase());
   }, [apiData, split]);
 
-  // Model categorization with fallback
+  // Model categorization
   const { v8List, v11List, v8Label, v11Label } = useMemo(() => {
     const v8 = splitRuns.filter((r) => /yolo\s*v?8/i.test(r.model));
     const v11 = splitRuns.filter((r) => /yolo\s*v?11/i.test(r.model) || /yolo11/i.test(r.model));
@@ -515,7 +595,7 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
     };
   }, [splitRuns]);
 
-  // Stably derive active runs without stale IDs
+  // Stably derive active runs
   const activeV8Run = useMemo(() => {
     if (v8List.length === 0) return null;
     return v8List.find((r) => r.id === selectedV8Id) || v8List[0];
@@ -526,7 +606,7 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
     return v11List.find((r) => r.id === selectedV11Id) || v11List[0];
   }, [v11List, selectedV11Id]);
 
-  // Derived runs for SAME MODEL before/after comparison
+  // Same-model runs
   const sameModelRuns = useMemo(() => {
     return sameModelFamily === 'v8' ? v8List : v11List;
   }, [sameModelFamily, v8List, v11List]);
@@ -544,7 +624,10 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
   const currentRun = useMemo(() => {
     if (sameModelRuns.length === 0) return null;
     if (sameModelCurrentId) {
-      return sameModelRuns.find((r) => r.id === sameModelCurrentId) || (sameModelRuns.length > 1 ? sameModelRuns[1] : sameModelRuns[0]);
+      return (
+        sameModelRuns.find((r) => r.id === sameModelCurrentId) ||
+        (sameModelRuns.length > 1 ? sameModelRuns[1] : sameModelRuns[0])
+      );
     }
     return sameModelRuns.length > 1 ? sameModelRuns[1] : sameModelRuns[0];
   }, [sameModelRuns, sameModelCurrentId]);
@@ -557,6 +640,7 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
     return canCompareSpeed(activeV8Run?.metadata, activeV11Run?.metadata);
   }, [activeV8Run, activeV11Run]);
 
+  // Row matches for same-model before/after
   const sameModelMatchedRows = useMemo(() => {
     if (!priorRun && !currentRun) return [];
     const map = new Map<
@@ -606,15 +690,17 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
       }
     }
 
-    return Array.from(map.values()).sort((a, b) => {
-      const pA = getRowPriority(a.id, a.label);
-      const pB = getRowPriority(b.id, b.label);
-      if (pA !== pB) return pA - pB;
-      return a.label.localeCompare(b.label, 'vi');
-    });
-  }, [priorRun, currentRun]);
+    return Array.from(map.values())
+      .filter((row) => matchesCategory(row.id, row.label, row.group, row.unit, category))
+      .sort((a, b) => {
+        const pA = getRowPriority(a.id, a.label);
+        const pB = getRowPriority(b.id, b.label);
+        if (pA !== pB) return pA - pB;
+        return a.label.localeCompare(b.label, 'vi');
+      });
+  }, [priorRun, currentRun, category]);
 
-  // Union of rows, grouped and prioritized
+  // Grouped rows for cross-model
   const groupedTableData = useMemo(() => {
     const rowMap = new Map<
       string,
@@ -623,6 +709,7 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
         label: string;
         group: string;
         target: string;
+        unit: MetricRow['unit'];
         v8Row: MetricRow | null;
         v11Row: MetricRow | null;
       }
@@ -635,6 +722,7 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
           label: r.label,
           group: r.group,
           target: r.target,
+          unit: r.unit,
           v8Row: r,
           v11Row: null,
         });
@@ -648,12 +736,14 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
           existing.v11Row = r;
           if (!existing.target || existing.target === '—') existing.target = r.target;
           if (!existing.label) existing.label = r.label;
+          if (r.unit) existing.unit = r.unit;
         } else {
           rowMap.set(r.id, {
             id: r.id,
             label: r.label,
             group: r.group,
             target: r.target,
+            unit: r.unit,
             v8Row: null,
             v11Row: r,
           });
@@ -661,9 +751,12 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
       }
     }
 
-    const allRows = Array.from(rowMap.values());
-    const groupMap = new Map<string, typeof allRows>();
-    for (const r of allRows) {
+    const filteredRows = Array.from(rowMap.values()).filter((r) =>
+      matchesCategory(r.id, r.label, r.group, r.unit, category)
+    );
+
+    const groupMap = new Map<string, typeof filteredRows>();
+    for (const r of filteredRows) {
       const gName = r.group || 'Chỉ số chung';
       if (!groupMap.has(gName)) {
         groupMap.set(gName, []);
@@ -674,8 +767,15 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
     const groups: {
       name: string;
       hasPriority: boolean;
-      rows: typeof allRows;
+      rows: typeof filteredRows;
     }[] = [];
+
+    const groupTitleMap: Record<string, string> = {
+      per_class: 'Theo từng lớp',
+      general: 'Tổng hợp',
+      test: 'Kiểm thử',
+      operation: 'Vận hành',
+    };
 
     for (const [name, rows] of groupMap.entries()) {
       const sorted = [...rows].sort((a, b) => {
@@ -685,8 +785,11 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
         return a.label.localeCompare(b.label, 'vi');
       });
       const hasPriority = sorted.some((r) => getRowPriority(r.id, r.label) === 0);
-      const titles: Record<string, string> = { per_class: 'Theo từng lớp', general: 'Tổng hợp', test: 'Kiểm thử', operation: 'Vận hành' };
-      groups.push({ name: titles[name] || name, rows: sorted, hasPriority });
+      groups.push({
+        name: groupTitleMap[name] || name,
+        rows: sorted,
+        hasPriority,
+      });
     }
 
     groups.sort((a, b) => {
@@ -696,7 +799,7 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
     });
 
     return groups;
-  }, [activeV8Run, activeV11Run]);
+  }, [activeV8Run, activeV11Run, category]);
 
   const toggleRow = (id: string) => {
     setExpandedRows((prev) => ({
@@ -705,7 +808,6 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
     }));
   };
 
-  // Safe reports
   const safeReports = useMemo(() => {
     if (!apiData || !Array.isArray(apiData.reports)) return [];
     return apiData.reports.filter((r) => isSafeRelativeUrl(r.url));
@@ -716,7 +818,7 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
       <div className="et-container">
         <div className="et-state-card" role="status" aria-live="polite">
           <div className="et-spinner" aria-hidden="true" />
-          <p className="et-state-text">Đang tải dữ liệu đánh giá chất lượng...</p>
+          <p className="et-state-text">Đang tải dữ liệu đánh giá chất lượng chuẩn hóa...</p>
         </div>
       </div>
     );
@@ -747,7 +849,7 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
       <div className="et-container">
         <div className="et-header">
           <div className="et-header-left">
-            <h2 className="et-title">Đánh giá chất lượng & Chỉ tiêu mục tiêu</h2>
+            <h2 className="et-title">Đánh giá chất lượng chuẩn hóa</h2>
             <span className="et-badge">Tập: {split.toUpperCase()}</span>
           </div>
           <button type="button" className="et-button et-refresh-button" onClick={handleRetry}>
@@ -756,7 +858,7 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
         </div>
         <div className="et-state-card">
           <p className="et-state-text">
-            Không tìm thấy lượt chạy đánh giá nào cho tập dữ liệu <strong>{split}</strong>.
+            Không tìm thấy lượt chạy đánh giá chuẩn hóa nào cho tập dữ liệu <strong>{split}</strong>.
           </p>
           <button type="button" className="et-button et-refresh-button" onClick={handleRetry}>
             Tải lại dữ liệu
@@ -768,16 +870,17 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
 
   return (
     <div className="et-container">
-      {/* Header */}
+      {/* 1. Header with Mode Selector & Refresh */}
       <header className="et-header">
         <div className="et-header-left">
-          <h2 className="et-title">Đánh giá chất lượng & Chỉ tiêu mục tiêu</h2>
-          <span className="et-badge">Tập dữ liệu: {split.toUpperCase()}</span>
+          <h2 className="et-title">Kết quả đánh giá</h2>
+          <span className="et-badge">Tập: {split.toUpperCase()}</span>
+          <span className="rd-tag">Biến thể Nano (n)</span>
         </div>
         <div className="et-header-right">
           {apiData.generatedAt && (
             <span className="et-generated-time" title={apiData.generatedAt}>
-              Cập nhật: {new Date(apiData.generatedAt).toLocaleString('vi-VN')}
+              Đo: {new Date(apiData.generatedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
             </span>
           )}
           <button
@@ -798,19 +901,66 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
         </div>
       </header>
 
-      {/* Provenance and Selector Cards */}
-      <section className="et-provenance-grid" aria-label="Thông tin lượt chạy các mô hình">
-        {/* Model 1 Card (YOLOv8) */}
-        <article className="et-model-card">
-          <div className="et-model-card-header">
-            <div className="et-model-title-wrap">
-              <h3 className="et-model-title">{v8Label}</h3>
-              <span className="et-badge">{v8List.length} lượt chạy</span>
+      {/* 2. Controls Toolbar: Comparison Mode + Category Filter */}
+      <div className="et-toolbar-card">
+        <div className="et-toolbar-row">
+          {/* Mode Buttons */}
+          <div className="et-control-group">
+            <span className="et-control-label">Chế độ đối chuẩn:</span>
+            <div className="rd-segmented-bar" role="group" aria-label="Chọn chế độ đối chuẩn">
+              <button
+                type="button"
+                className={`rd-segmented-btn ${mode === 'two-models' ? 'is-active' : ''}`}
+                aria-pressed={mode === 'two-models'}
+                onClick={() => setMode('two-models')}
+              >
+                Hai mô hình ({v11Label} vs {v8Label})
+              </button>
+              <button
+                type="button"
+                className={`rd-segmented-btn ${mode === 'before-after' ? 'is-active' : ''}`}
+                aria-pressed={mode === 'before-after'}
+                onClick={() => setMode('before-after')}
+              >
+                Trước / sau (Cùng mô hình)
+              </button>
             </div>
-            {v8List.length > 1 && (
-              <div className="et-select-wrapper">
+          </div>
+
+          {/* Metric Category Filter */}
+          <div className="et-control-group">
+            <span className="et-control-label">Nhóm chỉ số:</span>
+            <div className="rd-segmented-bar" role="group" aria-label="Lọc nhóm chỉ số">
+              {(
+                [
+                  { id: 'summary', label: 'Tổng quan' },
+                  { id: 'per_class', label: 'Từng lớp' },
+                  { id: 'operation', label: 'Vận hành & Kiểm thử' },
+                  { id: 'all', label: 'Tất cả (21)' },
+                ] as const
+              ).map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  className={`rd-segmented-btn ${category === cat.id ? 'is-active' : ''}`}
+                  aria-pressed={category === cat.id}
+                  onClick={() => setCategory(cat.id)}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Mode-Specific Scope Bar */}
+        {mode === 'two-models' ? (
+          <div className="et-mode-scope-bar">
+            <div className="et-scope-item">
+              <span className="et-scope-label">{v8Label} (Mốc):</span>
+              {v8List.length > 1 ? (
                 <select
-                  className="et-select"
+                  className="rd-select"
                   value={activeV8Run?.id || ''}
                   onChange={(e) => setSelectedV8Id(e.target.value)}
                   aria-label={`Chọn lượt chạy ${v8Label}`}
@@ -821,73 +971,21 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
                     </option>
                   ))}
                 </select>
-              </div>
-            )}
-          </div>
-
-          {activeV8Run ? (
-            <>
-              <ul className="et-meta-list">
-                <li className="et-meta-item">
-                  <span className="et-meta-label">Mã lượt chạy (Run ID)</span>
-                  <span className="et-meta-value et-meta-mono">{activeV8Run.id}</span>
-                </li>
-                <li className="et-meta-item">
-                  <span className="et-meta-label">SHA-256 (12 ký tự)</span>
-                  <span className="et-meta-value et-meta-mono">
-                    {activeV8Run.checkpointSha256
-                      ? activeV8Run.checkpointSha256.substring(0, 12)
-                      : '—'}
-                  </span>
-                </li>
-                <li className="et-meta-item">
-                  <span className="et-meta-label">Epochs huấn luyện</span>
-                  <span className="et-meta-value">
-                    {activeV8Run.trainedEpochs !== undefined ? activeV8Run.trainedEpochs : '—'}
-                  </span>
-                </li>
-                <li className="et-meta-item">
-                  <span className="et-meta-label">Phạm vi (Scope)</span>
-                  <span className="et-meta-value">{activeV8Run.metadata?.scope || '—'}</span>
-                </li>
-                <li className="et-meta-item">
-                  <span className="et-meta-label">Phần cứng (Hardware)</span>
-                  <span className="et-meta-value">{activeV8Run.metadata?.hardware || '—'}</span>
-                </li>
-              </ul>
-              <div className="et-summary-chips">
-                <span className="et-chip et-chip-pass">
-                  ✓ Đạt: {activeV8Run.summary.pass}/{activeV8Run.summary.total}
+              ) : (
+                <span className="rd-tag">{activeV8Run ? activeV8Run.id : 'Chưa có'}</span>
+              )}
+              {activeV8Run && (
+                <span className="et-mini-meta">
+                  {activeV8Run.metadata?.hardware || 'Phần cứng —'} &middot; {activeV8Run.summary.pass}/{activeV8Run.summary.total} đạt
                 </span>
-                <span className="et-chip et-chip-fail">
-                  ⚠ Cần tối ưu: {activeV8Run.summary.fail}
-                </span>
-                <span className="et-chip et-chip-missing">
-                  ○ Chưa đo: {activeV8Run.summary.missing}
-                </span>
-                <span className="et-chip et-chip-status">
-                  {activeV8Run.summary.accepted
-                    ? 'Mục tiêu kiểm thử nội bộ: Đạt'
-                    : 'Mục tiêu kiểm thử: Cần tối ưu thêm'}
-                </span>
-              </div>
-            </>
-          ) : (
-            <p className="et-state-text">Không có lượt chạy {v8Label} cho tập này.</p>
-          )}
-        </article>
-
-        {/* Model 2 Card (YOLO11) */}
-        <article className="et-model-card">
-          <div className="et-model-card-header">
-            <div className="et-model-title-wrap">
-              <h3 className="et-model-title">{v11Label}</h3>
-              <span className="et-badge">{v11List.length} lượt chạy</span>
+              )}
             </div>
-            {v11List.length > 1 && (
-              <div className="et-select-wrapper">
+
+            <div className="et-scope-item">
+              <span className="et-scope-label">{v11Label} (So sánh):</span>
+              {v11List.length > 1 ? (
                 <select
-                  className="et-select"
+                  className="rd-select"
                   value={activeV11Run?.id || ''}
                   onChange={(e) => setSelectedV11Id(e.target.value)}
                   aria-label={`Chọn lượt chạy ${v11Label}`}
@@ -898,89 +996,32 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
                     </option>
                   ))}
                 </select>
+              ) : (
+                <span className="rd-tag">{activeV11Run ? activeV11Run.id : 'Chưa có'}</span>
+              )}
+              {activeV11Run && (
+                <span className="et-mini-meta">
+                  {activeV11Run.metadata?.hardware || 'Phần cứng —'} &middot; {activeV11Run.summary.pass}/{activeV11Run.summary.total} đạt
+                </span>
+              )}
+            </div>
+
+            {!crossModelHardwareMatch && (
+              <div className="et-condition-note">
+                <span className="md-badge md-suppressed">Khác điều kiện</span>
+                <span>Phần cứng hoặc phương pháp đo khác nhau. Chỉ số tốc độ không tính chênh lệch trực tiếp.</span>
               </div>
             )}
           </div>
-
-          {activeV11Run ? (
-            <>
-              <ul className="et-meta-list">
-                <li className="et-meta-item">
-                  <span className="et-meta-label">Mã lượt chạy (Run ID)</span>
-                  <span className="et-meta-value et-meta-mono">{activeV11Run.id}</span>
-                </li>
-                <li className="et-meta-item">
-                  <span className="et-meta-label">SHA-256 (12 ký tự)</span>
-                  <span className="et-meta-value et-meta-mono">
-                    {activeV11Run.checkpointSha256
-                      ? activeV11Run.checkpointSha256.substring(0, 12)
-                      : '—'}
-                  </span>
-                </li>
-                <li className="et-meta-item">
-                  <span className="et-meta-label">Epochs huấn luyện</span>
-                  <span className="et-meta-value">
-                    {activeV11Run.trainedEpochs !== undefined ? activeV11Run.trainedEpochs : '—'}
-                  </span>
-                </li>
-                <li className="et-meta-item">
-                  <span className="et-meta-label">Phạm vi (Scope)</span>
-                  <span className="et-meta-value">{activeV11Run.metadata?.scope || '—'}</span>
-                </li>
-                <li className="et-meta-item">
-                  <span className="et-meta-label">Phần cứng (Hardware)</span>
-                  <span className="et-meta-value">{activeV11Run.metadata?.hardware || '—'}</span>
-                </li>
-              </ul>
-              <div className="et-summary-chips">
-                <span className="et-chip et-chip-pass">
-                  ✓ Đạt: {activeV11Run.summary.pass}/{activeV11Run.summary.total}
-                </span>
-                <span className="et-chip et-chip-fail">
-                  ⚠ Cần tối ưu: {activeV11Run.summary.fail}
-                </span>
-                <span className="et-chip et-chip-missing">
-                  ○ Chưa đo: {activeV11Run.summary.missing}
-                </span>
-                <span className="et-chip et-chip-status">
-                  {activeV11Run.summary.accepted
-                    ? 'Mục tiêu kiểm thử nội bộ: Đạt'
-                    : 'Mục tiêu kiểm thử: Cần tối ưu thêm'}
-                </span>
-              </div>
-            </>
-          ) : (
-            <p className="et-state-text">Không có lượt chạy {v11Label} cho tập này.</p>
-          )}
-        </article>
-      </section>
-
-      {/* Subpanel: SAME MODEL Before / After Comparison (Baseline vs Hard-example) */}
-      <details
-        className="et-details-card et-same-model-details"
-        open={sameModelOpen}
-        onToggle={(e) => setSameModelOpen(e.currentTarget.open)}
-      >
-        <summary className="et-details-summary">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontWeight: 700 }}>
-              So sánh các đợt huấn luyện
-            </span>
-            <span className="et-badge">Tập {split.toUpperCase()}</span>
-          </div>
-          <span style={{ fontSize: '0.8rem', color: 'var(--et-text-muted)' }}>
-            {sameModelOpen ? 'Thu gọn' : 'Nhấp để đối chiếu trước/sau'}
-          </span>
-        </summary>
-
-        <div className="et-details-body">
-          <div className="et-same-model-controls">
-            <div className="et-sm-control-group">
-              <span className="et-meta-label">Dòng mô hình:</span>
-              <div className="et-segmented-wrap" role="group" aria-label="Chọn dòng mô hình cần đối chiếu">
+        ) : (
+          /* Mode: Before / After */
+          <div className="et-mode-scope-bar">
+            <div className="et-scope-item">
+              <span className="et-scope-label">Dòng mô hình:</span>
+              <div className="rd-segmented-bar" role="group" aria-label="Chọn dòng mô hình">
                 <button
                   type="button"
-                  className={`et-tab-btn ${sameModelFamily === 'v8' ? 'is-active' : ''}`}
+                  className={`rd-segmented-btn ${sameModelFamily === 'v8' ? 'is-active' : ''}`}
                   aria-pressed={sameModelFamily === 'v8'}
                   onClick={() => setSameModelFamily('v8')}
                 >
@@ -988,7 +1029,7 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
                 </button>
                 <button
                   type="button"
-                  className={`et-tab-btn ${sameModelFamily === 'v11' ? 'is-active' : ''}`}
+                  className={`rd-segmented-btn ${sameModelFamily === 'v11' ? 'is-active' : ''}`}
                   aria-pressed={sameModelFamily === 'v11'}
                   onClick={() => setSameModelFamily('v11')}
                 >
@@ -997,305 +1038,318 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
               </div>
             </div>
 
-            <div className="et-sm-control-group">
-              <label className="et-meta-label" htmlFor="et-prior-run-select">
-                Trước · Mốc tham chiếu:
-              </label>
+            <div className="et-scope-item">
+              <span className="et-scope-label">Trước · Mốc tham chiếu:</span>
               <select
-                id="et-prior-run-select"
-                className="et-select"
+                className="rd-select"
                 value={priorRun?.id || ''}
                 onChange={(e) => setSameModelPriorId(e.target.value)}
                 aria-label="Chọn lượt đo Trước hoặc Baseline"
               >
                 {sameModelRuns.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.id} ({r.trainedEpochs !== undefined ? `${r.trainedEpochs} ep` : 'epoch —'}) &middot; {r.metadata?.hardware || 'Hardware —'}
+                    {r.id} ({r.trainedEpochs !== undefined ? `${r.trainedEpochs} ep` : 'ep —'}) &middot; {r.metadata?.hardware || 'Hardware —'}
                   </option>
                 ))}
               </select>
             </div>
 
-            <div className="et-sm-control-group">
-              <label className="et-meta-label" htmlFor="et-current-run-select">
-                Sau · Lượt đối chiếu:
-              </label>
+            <div className="et-scope-item">
+              <span className="et-scope-label">Sau · Lượt đối chiếu:</span>
               <select
-                id="et-current-run-select"
-                className="et-select"
+                className="rd-select"
                 value={currentRun?.id || ''}
                 onChange={(e) => setSameModelCurrentId(e.target.value)}
-                aria-label="Chọn lượt đo Sau hoặc Hard-example"
+                aria-label="Chọn lượt đo Sau"
               >
                 {sameModelRuns.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.id} ({r.trainedEpochs !== undefined ? `${r.trainedEpochs} ep` : 'epoch —'}) &middot; {r.metadata?.hardware || 'Hardware —'}
+                    {r.id} ({r.trainedEpochs !== undefined ? `${r.trainedEpochs} ep` : 'ep —'}) &middot; {r.metadata?.hardware || 'Hardware —'}
                   </option>
                 ))}
               </select>
             </div>
-          </div>
 
-          <div className="et-same-model-notes">
-            <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--et-text-muted)', lineHeight: 1.45 }}>
-              Chọn rõ hai lượt cần đối chiếu. Số epoch học bổ sung không thể dùng để suy ra thứ tự thời gian. Tốt hơn lần trước vẫn có thể chưa đạt mục tiêu.
+            <p className="et-sm-explainer">
+              Đối chiếu hai lượt đo cùng dòng trên cùng tập dữ liệu. Số epoch học thêm không suy ra thứ tự thời gian.
             </p>
+
             {!sameModelHardwareMatch && (
-              <div className="et-condition-warning">
-                <span className="md-badge md-suppressed">khác/chưa rõ điều kiện, chỉ tham khảo</span>
-                <span style={{ fontSize: '0.78rem', color: 'var(--et-amber-900)' }}>
-                  Hai lượt đo có phần cứng hoặc phương pháp đo khác nhau ({priorRun?.metadata?.hardware || 'Chưa rõ'} vs {currentRun?.metadata?.hardware || 'Chưa rõ'}). Chỉ số tốc độ (FPS, ms) không so sánh chênh lệch trực tiếp.
-                </span>
+              <div className="et-condition-note">
+                <span className="md-badge md-suppressed">Khác điều kiện</span>
+                <span>Phần cứng khác nhau ({priorRun?.metadata?.hardware || '—'} vs {currentRun?.metadata?.hardware || '—'}). Không so tốc độ trực tiếp.</span>
               </div>
             )}
           </div>
+        )}
+      </div>
 
-          {/* Same-Model Direct Contrast Table */}
-          <div className="et-table-wrapper" style={{ marginTop: '0.75rem' }}>
-            <table className="et-table">
-              <thead>
-                <tr>
-                  <th scope="col" style={{ width: '28%' }}>Chỉ số đo lường ({sameModelLabel})</th>
-                  <th scope="col" style={{ width: '16%' }}>Mục tiêu</th>
-                  <th scope="col" style={{ width: '18%' }}>
-                    Trước: {priorRun?.id ? priorRun.id : '—'}
-                  </th>
-                  <th scope="col" style={{ width: '18%' }}>
-                    Sau: {currentRun?.id ? currentRun.id : '—'}
-                  </th>
-                  <th scope="col" style={{ width: '20%' }}>
-                    Chênh lệch (Sau so với Trước)
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {sameModelMatchedRows.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} style={{ textAlign: 'center', padding: '1.5rem' }}>
-                      Chưa có đủ dữ liệu chỉ số cho cặp lượt chạy đã chọn.
-                    </td>
-                  </tr>
-                ) : (
-                  sameModelMatchedRows.map((row) => {
-                    const priorVal = row.priorRow?.value ?? null;
-                    const currVal = row.currentRow?.value ?? null;
-                    const unit = row.currentRow?.unit || row.priorRow?.unit || 'percent';
-                    const isSpeed = unit === 'ms' || unit === 'fps' || row.id.includes('latency') || row.id.includes('fps');
-                    const dir = getMetricDirection(row.id);
-                    const deltaUnit = unit === 'ms' ? 'ms' : unit === 'fps' ? 'fps' : 'rate';
-
-                    return (
-                      <tr key={row.id}>
-                        <th scope="row">
-                          <span className="et-metric-name">{row.label}</span>
-                        </th>
-                        <td className="et-target-cell">{row.target}</td>
-                        <td>
-                          <div className="et-val-cell">
-                            <span className="et-val-num">
-                              {formatMetricValue(priorVal, unit)}
-                            </span>
-                            <StatusBadge status={row.priorRow ? row.priorRow.status : 'missing'} />
-                          </div>
-                        </td>
-                        <td>
-                          <div className="et-val-cell">
-                            <span className="et-val-num">
-                              {formatMetricValue(currVal, unit)}
-                            </span>
-                            <StatusBadge status={row.currentRow ? row.currentRow.status : 'missing'} />
-                          </div>
-                        </td>
-                        <td>
-                          <div className="et-delta-cell">
-                            <MetricDelta
-                              current={currVal}
-                              previous={priorVal}
-                              direction={dir}
-                              unit={deltaUnit}
-                              metricId={row.id}
-                              suppressDelta={isSpeed && !sameModelHardwareMatch}
-                              suppressReason="khác/chưa rõ điều kiện, chỉ tham khảo"
-                              referenceLabel="so với lượt trước"
-                              showLabel={false}
-                            />
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </details>
-
-      {/* Cross-Model Comparison Table with YOLO11 vs YOLOv8 Delta */}
-      <section className="et-table-wrapper" aria-label="Bảng so sánh mục tiêu chất lượng">
-        <table className="et-table">
-          <thead>
-            <tr>
-              <th scope="col" style={{ width: '28%' }}>
-                Chỉ số & Nhóm đánh giá
-              </th>
-              <th scope="col" style={{ width: '15%' }}>
-                Mục tiêu
-              </th>
-              <th scope="col" style={{ width: '18%' }}>
-                {v8Label} {activeV8Run ? `(${activeV8Run.id})` : ''}
-              </th>
-              <th scope="col" style={{ width: '18%' }}>
-                {v11Label} {activeV11Run ? `(${activeV11Run.id})` : ''}
-              </th>
-              <th scope="col" style={{ width: '21%' }}>
-                Chênh lệch ({v11Label} so với {v8Label})
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {groupedTableData.length === 0 ? (
+      {/* 3. ONLY THE ACTIVE COMPARISON TABLE IS RENDERED */}
+      {mode === 'two-models' ? (
+        /* TABLE A: Cross-Model Comparison Table */
+        <section className="rd-table-container" aria-label="Bảng đối chuẩn hai mô hình">
+          <table className="rd-table et-styled-table">
+            <thead>
               <tr>
-                <td colSpan={5} style={{ textAlign: 'center', padding: '2rem' }}>
-                  Không có chỉ số nào được ghi nhận cho hai mô hình đã chọn.
-                </td>
+                <th scope="col" className="rd-sticky-col et-col-metric">
+                  Chỉ số & Nhóm đánh giá
+                </th>
+                <th scope="col" className="et-col-target">
+                  Mục tiêu
+                </th>
+                <th scope="col" className="et-col-val" title={activeV8Run?.id}>
+                  {v8Label}
+                </th>
+                <th scope="col" className="et-col-val" title={activeV11Run?.id}>
+                  {v11Label}
+                </th>
+                <th scope="col" className="et-col-delta">
+                  Chênh lệch ({v11Label} so với {v8Label})
+                </th>
               </tr>
-            ) : (
-              groupedTableData.map((group) => (
-                <React.Fragment key={group.name}>
-                  <tr className="et-group-header-row">
-                    <th scope="rowgroup" colSpan={5}>
-                      {group.name}
-                    </th>
-                  </tr>
-                  {group.rows.map((item) => {
-                    const isExpanded = Boolean(expandedRows[item.id]);
-                    const isPriority = isNoHelmetRecall(item.id, item.label);
-                    const v8Val = item.v8Row?.value ?? null;
-                    const v11Val = item.v11Row?.value ?? null;
-                    const unit = item.v11Row?.unit || item.v8Row?.unit || 'percent';
-                    const isSpeed = unit === 'ms' || unit === 'fps' || item.id.includes('latency') || item.id.includes('fps');
-                    const dir = getMetricDirection(item.id);
-                    const deltaUnit = unit === 'ms' ? 'ms' : unit === 'fps' ? 'fps' : 'rate';
+            </thead>
+            <tbody>
+              {groupedTableData.length === 0 ? (
+                <tr>
+                  <td colSpan={5} style={{ textAlign: 'center', padding: '2rem' }}>
+                    Không có chỉ số nào phù hợp với bộ lọc &quot;{category}&quot; cho hai mô hình đã chọn.
+                  </td>
+                </tr>
+              ) : (
+                groupedTableData.map((group) => (
+                  <React.Fragment key={group.name}>
+                    {groupedTableData.length > 1 && (
+                      <tr className="et-group-header-row">
+                        <th scope="rowgroup" colSpan={5}>
+                          {group.name}
+                        </th>
+                      </tr>
+                    )}
+                    {group.rows.map((item) => {
+                      const isExpanded = Boolean(expandedRows[item.id]);
+                      const isPriority = isNoHelmetRecall(item.id, item.label);
+                      const v8Val = item.v8Row?.value ?? null;
+                      const v11Val = item.v11Row?.value ?? null;
+                      const unit = item.v11Row?.unit || item.v8Row?.unit || 'percent';
+                      const isSpeed =
+                        unit === 'ms' ||
+                        unit === 'fps' ||
+                        item.id.includes('latency') ||
+                        item.id.includes('fps');
+                      const dir = getMetricDirection(item.id);
+                      const deltaUnit = unit === 'ms' ? 'ms' : unit === 'fps' ? 'fps' : 'rate';
 
-                    return (
-                      <React.Fragment key={item.id}>
-                        <tr className="et-row">
-                          <th scope="row">
-                            <div className="et-metric-cell">
-                              <span
-                                className={`et-metric-name ${
-                                  isPriority ? 'et-metric-priority' : ''
-                                }`}
-                              >
-                                {item.label}
-                                {isPriority && (
-                                  <span className="et-priority-badge">Ưu tiên an toàn</span>
-                                )}
-                              </span>
-                              <button
-                                type="button"
-                                className="et-toggle-button"
-                                aria-expanded={isExpanded}
-                                aria-label={`Chi tiết chỉ số ${item.label}`}
-                                title={isExpanded ? 'Thu gọn chi tiết' : 'Xem chi tiết'}
-                                onClick={() => toggleRow(item.id)}
-                              >
-                                <svg
-                                  className="et-icon"
-                                  viewBox="0 0 20 20"
-                                  fill="currentColor"
-                                  style={{
-                                    transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
-                                  }}
-                                  aria-hidden="true"
+                      return (
+                        <React.Fragment key={item.id}>
+                          <tr className="et-row">
+                            <th scope="row" className="rd-sticky-col">
+                              <div className="et-metric-cell">
+                                <span className={`et-metric-name ${isPriority ? 'et-metric-priority' : ''}`}>
+                                  {item.label}
+                                  {isPriority && <span className="et-priority-badge">Ưu tiên an toàn</span>}
+                                </span>
+                                <button
+                                  type="button"
+                                  className="et-toggle-button"
+                                  aria-expanded={isExpanded}
+                                  aria-label={`Chi tiết chỉ số ${item.label}`}
+                                  title={isExpanded ? 'Thu gọn chi tiết' : 'Xem chi tiết'}
+                                  onClick={() => toggleRow(item.id)}
                                 >
-                                  <path
-                                    fillRule="evenodd"
-                                    d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
-                                    clipRule="evenodd"
-                                  />
-                                </svg>
-                              </button>
-                            </div>
-                          </th>
-                          <td className="et-target-cell">{item.target}</td>
-                          <td>
-                            <div className="et-val-cell">
-                              <span className="et-val-num">
-                                {formatMetricValue(v8Val, item.v8Row?.unit || 'percent')}
-                              </span>
-                              <StatusBadge status={item.v8Row ? item.v8Row.status : 'missing'} />
-                            </div>
-                          </td>
-                          <td>
-                            <div className="et-val-cell">
-                              <span className="et-val-num">
-                                {formatMetricValue(v11Val, item.v11Row?.unit || 'percent')}
-                              </span>
-                              <StatusBadge status={item.v11Row ? item.v11Row.status : 'missing'} />
-                            </div>
-                          </td>
-                          <td>
-                            <div className="et-delta-cell">
-                              <MetricDelta
-                                current={v11Val}
-                                previous={v8Val}
-                                direction={dir}
-                                unit={deltaUnit}
-                                metricId={item.id}
-                                suppressDelta={isSpeed && !crossModelHardwareMatch}
-                                suppressReason="khác/chưa rõ điều kiện, chỉ tham khảo"
-                                referenceLabel={`so với ${v8Label}`}
-                                showLabel={false}
-                              />
-                            </div>
-                          </td>
-                        </tr>
-                        {isExpanded && (
-                          <tr className="et-row-expanded">
-                            <td colSpan={5}>
-                              <div className="et-detail-content">
-                                {item.v8Row?.detail && (
-                                  <div className="et-detail-item">
-                                    <span className="et-detail-label">Ghi chú {v8Label}:</span>
-                                    <span>{item.v8Row.detail}</span>
-                                  </div>
-                                )}
-                                {item.v11Row?.detail &&
-                                  item.v11Row.detail !== item.v8Row?.detail && (
-                                    <div className="et-detail-item">
-                                      <span className="et-detail-label">
-                                        Ghi chú {v11Label}:
-                                      </span>
-                                      <span>{item.v11Row.detail}</span>
-                                    </div>
-                                  )}
-                                {!item.v8Row?.detail && !item.v11Row?.detail && (
-                                  <div className="et-detail-item">
-                                    <span className="et-detail-label">Thông tin:</span>
-                                    <span>
-                                      Mục tiêu quy định: {item.target}. Không có ghi chú bổ sung
-                                      từ phía máy chủ.
-                                    </span>
-                                  </div>
-                                )}
+                                  <svg
+                                    className="et-icon"
+                                    viewBox="0 0 20 20"
+                                    fill="currentColor"
+                                    style={{
+                                      transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                                    }}
+                                    aria-hidden="true"
+                                  >
+                                    <path
+                                      fillRule="evenodd"
+                                      d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
+                                      clipRule="evenodd"
+                                    />
+                                  </svg>
+                                </button>
+                              </div>
+                            </th>
+                            <td className="et-target-cell">{item.target}</td>
+                            <td>
+                              <div className="et-val-cell">
+                                <span className="et-val-num">
+                                  {formatMetricValue(v8Val, item.v8Row?.unit || 'percent')}
+                                </span>
+                                <StatusBadge status={item.v8Row ? item.v8Row.status : 'missing'} />
+                              </div>
+                            </td>
+                            <td>
+                              <div className="et-val-cell">
+                                <span className="et-val-num">
+                                  {formatMetricValue(v11Val, item.v11Row?.unit || 'percent')}
+                                </span>
+                                <StatusBadge status={item.v11Row ? item.v11Row.status : 'missing'} />
+                              </div>
+                            </td>
+                            <td>
+                              <div className="et-delta-cell">
+                                <MetricDelta
+                                  current={v11Val}
+                                  previous={v8Val}
+                                  direction={dir}
+                                  unit={deltaUnit}
+                                  metricId={item.id}
+                                  suppressDelta={isSpeed && !crossModelHardwareMatch}
+                                  suppressReason="khác/chưa rõ điều kiện, chỉ tham khảo"
+                                  referenceLabel={`so với ${v8Label}`}
+                                  showLabel={false}
+                                />
                               </div>
                             </td>
                           </tr>
-                        )}
-                      </React.Fragment>
-                    );
-                  })}
-                </React.Fragment>
-              ))
-            )}
-          </tbody>
-        </table>
-      </section>
+                          {isExpanded && (
+                            <tr className="et-row-expanded">
+                              <td colSpan={5}>
+                                <div className="et-detail-content">
+                                  {item.v8Row?.detail && (
+                                    <div className="et-detail-item">
+                                      <span className="et-detail-label">Ghi chú {v8Label}:</span>
+                                      <span>{item.v8Row.detail}</span>
+                                    </div>
+                                  )}
+                                  {item.v11Row?.detail && item.v11Row.detail !== item.v8Row?.detail && (
+                                    <div className="et-detail-item">
+                                      <span className="et-detail-label">Ghi chú {v11Label}:</span>
+                                      <span>{item.v11Row.detail}</span>
+                                    </div>
+                                  )}
+                                  {!item.v8Row?.detail && !item.v11Row?.detail && (
+                                    <div className="et-detail-item">
+                                      <span className="et-detail-label">Thông tin:</span>
+                                      <span>Mục tiêu quy định: {item.target}. Không có ghi chú bổ sung.</span>
+                                    </div>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
+                  </React.Fragment>
+                ))
+              )}
+            </tbody>
+          </table>
+        </section>
+      ) : !priorRun || !currentRun || priorRun.id === currentRun.id ? (
+        <p className="rd-run-context" role="status">Cần chọn hai lượt đo khác nhau của cùng mô hình và cùng tập dữ liệu để so sánh trước/sau.</p>
+      ) : (
+        /* TABLE B: Same-Model Before/After Comparison Table */
+        <section className="rd-table-container" aria-label="Bảng đối chuẩn trước/sau cùng mô hình">
+          <table className="rd-table et-styled-table">
+            <thead>
+              <tr>
+                <th scope="col" className="rd-sticky-col et-col-metric">
+                  Chỉ số đo lường ({sameModelLabel})
+                </th>
+                <th scope="col" className="et-col-target">
+                  Mục tiêu
+                </th>
+                <th scope="col" className="et-col-val">
+                  Trước: {priorRun?.id ? priorRun.id : '—'}
+                </th>
+                <th scope="col" className="et-col-val">
+                  Sau: {currentRun?.id ? currentRun.id : '—'}
+                </th>
+                <th scope="col" className="et-col-delta">
+                  Chênh lệch (Sau so với Trước)
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {sameModelMatchedRows.length === 0 ? (
+                <tr>
+                  <td colSpan={5} style={{ textAlign: 'center', padding: '2rem' }}>
+                    Chưa có đủ dữ liệu chỉ số cho cặp lượt chạy đã chọn trong nhóm &quot;{category}&quot;.
+                  </td>
+                </tr>
+              ) : (
+                sameModelMatchedRows.map((row) => {
+                  const priorVal = row.priorRow?.value ?? null;
+                  const currVal = row.currentRow?.value ?? null;
+                  const unit = row.currentRow?.unit || row.priorRow?.unit || 'percent';
+                  const isSpeed =
+                    unit === 'ms' ||
+                    unit === 'fps' ||
+                    row.id.includes('latency') ||
+                    row.id.includes('fps');
+                  const dir = getMetricDirection(row.id);
+                  const deltaUnit = unit === 'ms' ? 'ms' : unit === 'fps' ? 'fps' : 'rate';
+                  const isPriority = isNoHelmetRecall(row.id, row.label);
 
-      {/* Confusion Matrices and Visual Artifacts */}
-      {(activeV8Run?.confusion || activeV11Run?.confusion) && (
+                  return (
+                    <tr key={row.id}>
+                      <th scope="row" className="rd-sticky-col">
+                        <span className={`et-metric-name ${isPriority ? 'et-metric-priority' : ''}`}>
+                          {row.label}
+                          {isPriority && <span className="et-priority-badge">Ưu tiên an toàn</span>}
+                        </span>
+                      </th>
+                      <td className="et-target-cell">{row.target}</td>
+                      <td>
+                        <div className="et-val-cell">
+                          <span className="et-val-num">{formatMetricValue(priorVal, unit)}</span>
+                          <StatusBadge status={row.priorRow ? row.priorRow.status : 'missing'} />
+                        </div>
+                      </td>
+                      <td>
+                        <div className="et-val-cell">
+                          <span className="et-val-num">{formatMetricValue(currVal, unit)}</span>
+                          <StatusBadge status={row.currentRow ? row.currentRow.status : 'missing'} />
+                        </div>
+                      </td>
+                      <td>
+                        <div className="et-delta-cell">
+                          <MetricDelta
+                            current={currVal}
+                            previous={priorVal}
+                            direction={dir}
+                            unit={deltaUnit}
+                            metricId={row.id}
+                            suppressDelta={isSpeed && !sameModelHardwareMatch}
+                            suppressReason="khác/chưa rõ điều kiện, chỉ tham khảo"
+                            referenceLabel="so với lượt trước"
+                            showLabel={false}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </section>
+      )}
+
+      <details className="et-details-card">
+        <summary className="et-details-summary">Thông tin lượt đo đang chọn</summary>
+        <div className="et-details-body">
+          {(mode === 'two-models' ? [activeV8Run, activeV11Run] : [priorRun, currentRun]).filter((run): run is QualityRun => Boolean(run)).map((run, index) => (
+            <article key={`${run.id}-${index}`} className="rd-run-context">
+              <strong>{run.model} · {run.split.toUpperCase()} · {run.id}</strong>
+              <p>{run.trainedEpochs ?? '—'} epoch · {run.metadata?.scope || 'Chưa có thông tin phạm vi'}</p>
+              <p>{run.metadata?.hardware || 'Chưa rõ phần cứng'}</p>
+              <p>SHA-256: {run.checkpointSha256 || '—'}</p>
+              <p>{run.summary.pass} đạt · {run.summary.fail} chưa đạt · {run.summary.missing} chưa đo · {run.summary.accepted ? 'Đạt toàn bộ mục tiêu' : 'Chưa đạt toàn bộ mục tiêu'}</p>
+            </article>
+          ))}
+        </div>
+      </details>
+      {/* 4. Secondary Collapsible: Confusion Matrix & Visual Artifacts */}
+      {((mode === 'two-models' && (activeV8Run?.confusion || activeV11Run?.confusion)) ||
+        (mode === 'before-after' && (priorRun?.confusion || currentRun?.confusion))) && (
         <details className="et-details-card">
           <summary className="et-details-summary">
             <span>Ma trận nhầm lẫn (Confusion Matrix) & Đồ thị phân tích</span>
@@ -1305,22 +1359,27 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
           </summary>
           <div className="et-details-body">
             <div className="et-confusion-grid">
-              {activeV8Run && (
-                <ConfusionMatrixView run={activeV8Run} modelLabel={v8Label} />
-              )}
-              {activeV11Run && (
-                <ConfusionMatrixView run={activeV11Run} modelLabel={v11Label} />
+              {mode === 'two-models' ? (
+                <>
+                  {activeV8Run && <ConfusionMatrixView run={activeV8Run} modelLabel={v8Label} />}
+                  {activeV11Run && <ConfusionMatrixView run={activeV11Run} modelLabel={v11Label} />}
+                </>
+              ) : (
+                <>
+                  {priorRun && <ConfusionMatrixView run={priorRun} modelLabel={`Trước (${priorRun.id})`} />}
+                  {currentRun && <ConfusionMatrixView run={currentRun} modelLabel={`Sau (${currentRun.id})`} />}
+                </>
               )}
             </div>
           </div>
         </details>
       )}
 
-      {/* Reports Section (Strict Safe Relative URLs) */}
+      {/* 5. Reports Section */}
       {safeReports.length > 0 && (
         <section className="et-reports-section" aria-labelledby="et-reports-title">
           <h3 id="et-reports-title" className="et-reports-title">
-            Báo cáo kiểm thử & Đánh giá tải xuống
+            Báo cáo đầy đủ · Tất cả lượt đo
           </h3>
           <div className="et-reports-list">
             {safeReports.map((report, idx) => (
@@ -1350,11 +1409,16 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
         </section>
       )}
 
+      {/* 6. Disclaimers & Notes Disclosure */}
       <details className="et-disclaimers-section">
-        <summary className="et-disclaimer-title">Cách đo và giới hạn kết quả</summary>
+        <summary className="et-disclaimer-title">Phương pháp đo và giới hạn nghiên cứu</summary>
         <p className="et-disclaimer-item">{apiData.targetNote}</p>
         <ul className="et-disclaimer-list">
-          {(apiData.limitations || []).slice(0, 12).map((text, index) => <li className="et-disclaimer-item" key={index}>{text}</li>)}
+          {(apiData.limitations || []).slice(0, 12).map((text, index) => (
+            <li className="et-disclaimer-item" key={index}>
+              {text}
+            </li>
+          ))}
         </ul>
       </details>
     </div>

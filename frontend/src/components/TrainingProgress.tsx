@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { calculateF1, isSafeFinite } from '../utils/metricDelta';
 import { MetricDelta } from './MetricDelta';
+import { EpochHistory } from './EpochHistory';
 import './training-progress.css';
 
 export interface PerClassMetricEntry {
@@ -244,7 +245,6 @@ export const TrainingProgress: React.FC<TrainingProgressProps> = ({
 }) => {
   // Retain details open state across polling intervals so user inspection is never interrupted
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [showPerClassHistory, setShowPerClassHistory] = useState(false);
 
   // Deduplicate and sort history by epoch ascending
   const sortedHistory = useMemo(() => {
@@ -304,21 +304,6 @@ export const TrainingProgress: React.FC<TrainingProgressProps> = ({
     }
     return best;
   }, [sortedHistory]);
-
-  // Check if per-class measurements exist in any historical row
-  const hasPerClassHistory = useMemo(() => {
-    return sortedHistory.some((r) => r.perClass && (r.perClass.hat || r.perClass.person));
-  }, [sortedHistory]);
-
-  // Reference epochs for compact summary
-  const firstEpochRow = useMemo(() => {
-    return sortedHistory.find((r) => r.epoch === 1) || sortedHistory[0] || null;
-  }, [sortedHistory]);
-
-  const bestEpochRow = useMemo(() => {
-    if (!bestObservedMap5095) return null;
-    return sortedHistory.find((r) => r.epoch === bestObservedMap5095.epoch) || null;
-  }, [sortedHistory, bestObservedMap5095]);
 
   // 1. Placeholder state during initial loading
   if (mode === 'placeholder') {
@@ -848,308 +833,15 @@ export const TrainingProgress: React.FC<TrainingProgressProps> = ({
         </summary>
 
         <div className="tp-history-body">
-          {/* Compact Summary: First vs Best vs Latest */}
-          {sortedHistory.length > 0 && (
-            <div className="tp-summary-bar" aria-label="Tóm tắt so sánh mốc ban đầu, tốt nhất và hiện tại">
-              <div className="tp-summary-block">
-                <div className="tp-summary-badge">Mốc đầu (Epoch #{firstEpochRow?.epoch ?? 1})</div>
-                <div className="tp-summary-metrics">
-                  <span>Loss: <strong>{formatNumber(getEpochValLoss(firstEpochRow), 4)}</strong></span>
-                  <span>mAP50-95: <strong>{formatPercent(firstEpochRow?.map5095, 2)}</strong></span>
-                  <span>F1: <strong>{formatPercent(getEpochF1(firstEpochRow), 2)}</strong></span>
-                </div>
-              </div>
-
-              {bestEpochRow && (
-                <div className="tp-summary-block tp-summary-best">
-                  <div className="tp-summary-badge tp-summary-badge-best">Tốt nhất đã quan sát (Epoch #{bestEpochRow.epoch})</div>
-                  <div className="tp-summary-metrics">
-                    <span>Val Loss: <strong>{formatNumber(getEpochValLoss(bestEpochRow), 4)}</strong></span>
-                    <span>mAP50-95: <strong>{formatPercent(bestEpochRow.map5095, 2)}</strong></span>
-                    <span>F1: <strong>{formatPercent(getEpochF1(bestEpochRow), 2)}</strong></span>
-                  </div>
-                </div>
-              )}
-
-              {latestEpochRow && (
-                <div className="tp-summary-block">
-                  <div className="tp-summary-badge">Mốc gần nhất (Epoch #{latestEpochRow.epoch})</div>
-                  <div className="tp-summary-metrics">
-                    <span>Val Loss: <strong>{formatNumber(getEpochValLoss(latestEpochRow), 4)}</strong></span>
-                    <span>mAP50-95: <strong>{formatPercent(latestEpochRow.map5095, 2)}</strong></span>
-                    <span>F1: <strong>{formatPercent(getEpochF1(latestEpochRow), 2)}</strong></span>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* History Legend */}
-          <div className="tp-history-legend">
-            <span className="tp-legend-item">
-              <span className="tp-legend-dot tp-dot-better" />
-              <span>Xanh (#15803d): Tốt hơn (P/R/F1/mAP tăng, Loss giảm)</span>
-            </span>
-            <span className="tp-legend-item">
-              <span className="tp-legend-dot tp-dot-worse" />
-              <span>Đỏ (#b91c1c): Kém hơn (P/R/F1/mAP giảm, Loss tăng)</span>
-            </span>
-            <span className="tp-legend-item">
-              <span className="tp-legend-dot tp-dot-neutral" />
-              <span>Xám: Không đổi / Chưa có mốc so. Độ lệch Val-Train hiển thị trung tính.</span>
-            </span>
-          </div>
-
-          {/* Per-class measurements availability note or control */}
-          {hasPerClassHistory ? (
-            <div className="tp-perclass-toggle-bar">
-              <label className="tp-perclass-label">
-                <input
-                  type="checkbox"
-                  checked={showPerClassHistory}
-                  onChange={(e) => setShowPerClassHistory(e.target.checked)}
-                />
-                <span>Hiển thị chi tiết từng lớp (hat / person) trong bảng lịch sử</span>
-              </label>
-            </div>
-          ) : (
-            <div className="tp-history-note" role="note">
-              Chỉ số theo từng lớp (hat/person) sẽ được hệ thống ghi nhận ở các phiên huấn luyện mới; lịch sử huấn luyện hiện tại chưa có dữ liệu phân rã này.
-            </div>
-          )}
-
-          <div className="tp-history-caption">
-            <span>Chênh lệch tại mỗi dòng được so sánh với epoch liền kề ngay trước đó trong cùng phiên huấn luyện.</span>
-          </div>
-
-          <div className="tp-table-scroll-container" tabIndex={0} aria-label="Bảng số liệu lịch sử từng epoch cuộn ngang">
-            <table className="tp-table">
-              <thead>
-                <tr>
-                  <th>Epoch</th>
-                  <th>Tổng Loss Train</th>
-                  <th>Tổng Loss Val</th>
-                  <th>Val-Train Gap</th>
-                  <th>Val Precision</th>
-                  <th>Val Recall</th>
-                  <th>Val F1</th>
-                  <th>Val mAP@50</th>
-                  <th>Val mAP@50-95</th>
-                  <th>LR</th>
-                  <th>Thời gian / epoch</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sortedHistory.length > 0 ? (
-                  sortedHistory.map((row, index) => {
-                    const prevRow = index > 0 && sortedHistory[index - 1].epoch === row.epoch - 1 ? sortedHistory[index - 1] : undefined;
-                    const totalTrainLoss = getEpochTrainLoss(row);
-                    const prevTrainLossVal = getEpochTrainLoss(prevRow);
-                    const totalValLoss = getEpochValLoss(row);
-                    const prevValLossVal = getEpochValLoss(prevRow);
-                    const lossGap = getEpochLossGap(row);
-                    const f1 = getEpochF1(row);
-                    const prevF1Val = getEpochF1(prevRow);
-
-                    // Compute epoch seconds if available or calculate delta from cumulative seconds
-                    const epochSec = isSafeFinite(row.epochSeconds)
-                      ? row.epochSeconds
-                      : isSafeFinite(row.seconds) && prevRow && isSafeFinite(prevRow.seconds) && row.seconds >= prevRow.seconds
-                      ? row.seconds - prevRow.seconds
-                      : null;
-
-                    const hasRowPerClass = row.perClass && (row.perClass.hat || row.perClass.person);
-
-                    return (
-                      <React.Fragment key={row.epoch}>
-                        <tr>
-                          <td className="tp-table-epoch-cell">#{row.epoch}</td>
-                          <td>
-                            <div className="tp-table-metric-cell">
-                              <span>{formatNumber(totalTrainLoss, 4)}</span>
-                              {prevRow && (
-                                <MetricDelta
-                                  current={totalTrainLoss}
-                                  previous={prevTrainLossVal}
-                                  direction="lower"
-                                  unit="number"
-                                  decimals={4}
-                                  referenceLabel={`so với epoch ${prevRow.epoch}`}
-                                />
-                              )}
-                            </div>
-                          </td>
-                          <td>
-                            <div className="tp-table-metric-cell">
-                              <span>{formatNumber(totalValLoss, 4)}</span>
-                              {prevRow && (
-                                <MetricDelta
-                                  current={totalValLoss}
-                                  previous={prevValLossVal}
-                                  direction="lower"
-                                  unit="number"
-                                  decimals={4}
-                                  referenceLabel={`so với epoch ${prevRow.epoch}`}
-                                />
-                              )}
-                            </div>
-                          </td>
-                          <td className="tp-table-loss-gap">
-                            {/* Do not color loss gap as good/bad */}
-                            {isSafeFinite(lossGap) ? (lossGap >= 0 ? `+${lossGap.toFixed(4)}` : lossGap.toFixed(4)) : '—'}
-                          </td>
-                          <td>
-                            <div className="tp-table-metric-cell">
-                              <span>{formatPercent(row.precision, 2)}</span>
-                              {prevRow && (
-                                <MetricDelta
-                                  current={row.precision}
-                                  previous={prevRow.precision}
-                                  unit="rate"
-                                  referenceLabel={`so với epoch ${prevRow.epoch}`}
-                                />
-                              )}
-                            </div>
-                          </td>
-                          <td>
-                            <div className="tp-table-metric-cell">
-                              <span>{formatPercent(row.recall, 2)}</span>
-                              {prevRow && (
-                                <MetricDelta
-                                  current={row.recall}
-                                  previous={prevRow.recall}
-                                  unit="rate"
-                                  referenceLabel={`so với epoch ${prevRow.epoch}`}
-                                />
-                              )}
-                            </div>
-                          </td>
-                          <td>
-                            <div className="tp-table-metric-cell">
-                              <span>{formatPercent(f1, 2)}</span>
-                              {prevRow && (
-                                <MetricDelta
-                                  current={f1}
-                                  previous={prevF1Val}
-                                  unit="rate"
-                                  referenceLabel={`so với epoch ${prevRow.epoch}`}
-                                />
-                              )}
-                            </div>
-                          </td>
-                          <td>
-                            <div className="tp-table-metric-cell">
-                              <span>{formatPercent(row.map50, 2)}</span>
-                              {prevRow && (
-                                <MetricDelta
-                                  current={row.map50}
-                                  previous={prevRow.map50}
-                                  unit="rate"
-                                  referenceLabel={`so với epoch ${prevRow.epoch}`}
-                                />
-                              )}
-                            </div>
-                          </td>
-                          <td>
-                            <div className="tp-table-metric-cell">
-                              <span>{formatPercent(row.map5095, 2)}</span>
-                              {prevRow && (
-                                <MetricDelta
-                                  current={row.map5095}
-                                  previous={prevRow.map5095}
-                                  unit="rate"
-                                  referenceLabel={`so với epoch ${prevRow.epoch}`}
-                                />
-                              )}
-                            </div>
-                          </td>
-                          <td className="mono">{formatLR(row.learningRate)}</td>
-                          <td title={`Thời gian epoch: ${formatDuration(epochSec)}, Tích lũy: ${formatDuration(row.seconds)}`}>
-                            {formatDuration(epochSec)}
-                          </td>
-                        </tr>
-
-                        {/* Optional per-class detailed sub-row */}
-                        {showPerClassHistory && hasRowPerClass && (
-                          <tr className="tp-table-subrow">
-                            <td colSpan={11}>
-                              <div className="tp-perclass-subrow-grid">
-                                {row.perClass?.hat && (
-                                  <div className="tp-perclass-chip">
-                                    <span className="tp-perclass-name">hat:</span>
-                                    <span>P: {formatPercent(row.perClass.hat.precision, 2)}</span>
-                                    {prevRow?.perClass?.hat && (
-                                      <MetricDelta
-                                        current={row.perClass.hat.precision}
-                                        previous={prevRow.perClass.hat.precision}
-                                        unit="rate"
-                                      />
-                                    )}
-                                    <span>R: {formatPercent(row.perClass.hat.recall, 2)}</span>
-                                    {prevRow?.perClass?.hat && (
-                                      <MetricDelta
-                                        current={row.perClass.hat.recall}
-                                        previous={prevRow.perClass.hat.recall}
-                                        unit="rate"
-                                      />
-                                    )}
-                                    <span>F1: {formatPercent(row.perClass.hat.f1 ?? calculateF1(row.perClass.hat.precision, row.perClass.hat.recall), 2)}</span>
-                                    {prevRow?.perClass?.hat && (
-                                      <MetricDelta
-                                        current={row.perClass.hat.f1 ?? calculateF1(row.perClass.hat.precision, row.perClass.hat.recall)}
-                                        previous={prevRow.perClass.hat.f1 ?? calculateF1(prevRow.perClass.hat.precision, prevRow.perClass.hat.recall)}
-                                        unit="rate"
-                                      />
-                                    )}
-                                  </div>
-                                )}
-
-                                {row.perClass?.person && (
-                                  <div className="tp-perclass-chip">
-                                    <span className="tp-perclass-name">person:</span>
-                                    <span>P: {formatPercent(row.perClass.person.precision, 2)}</span>
-                                    {prevRow?.perClass?.person && (
-                                      <MetricDelta
-                                        current={row.perClass.person.precision}
-                                        previous={prevRow.perClass.person.precision}
-                                        unit="rate"
-                                      />
-                                    )}
-                                    <span>R: {formatPercent(row.perClass.person.recall, 2)}</span>
-                                    {prevRow?.perClass?.person && (
-                                      <MetricDelta
-                                        current={row.perClass.person.recall}
-                                        previous={prevRow.perClass.person.recall}
-                                        unit="rate"
-                                      />
-                                    )}
-                                    <span>F1: {formatPercent(row.perClass.person.f1 ?? calculateF1(row.perClass.person.precision, row.perClass.person.recall), 2)}</span>
-                                    {prevRow?.perClass?.person && (
-                                      <MetricDelta
-                                        current={row.perClass.person.f1 ?? calculateF1(row.perClass.person.precision, row.perClass.person.recall)}
-                                        previous={prevRow.perClass.person.f1 ?? calculateF1(prevRow.perClass.person.precision, prevRow.perClass.person.recall)}
-                                        unit="rate"
-                                      />
-                                    )}
-                                  </div>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        )}
-                      </React.Fragment>
-                    );
-                  })
-                ) : (
-                  <tr>
-                    <td colSpan={11} style={{ textAlign: 'center', padding: '16px 8px', color: 'var(--text-muted)' }}>
-                      Chưa ghi nhận dữ liệu epoch nào. Dữ liệu sẽ xuất hiện khi epoch đầu tiên kết thúc.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+          <EpochHistory
+            key={`${training.model}:${training.experiment}`}
+            history={sortedHistory}
+            model={modelDisplay}
+            experiment={training.experiment}
+            phase={training.phase}
+            device={training.device}
+            latestMetrics={latestEpochRow}
+          />
         </div>
       </details>
     </section>
