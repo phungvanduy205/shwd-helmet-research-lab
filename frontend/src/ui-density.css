@@ -1,0 +1,2 @@
+/* Desktop density is 90 percent and mobile stays native. */
+@media screen and (min-width: 1024px) { html { zoom: 0.9; } }

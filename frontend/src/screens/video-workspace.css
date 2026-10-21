@@ -1,0 +1,1003 @@
+/* ==========================================================================
+   VIDEO WORKSPACE THEME - NEUTRAL CHARCOAL / YELLOW-ORANGE
+   Safety Helmet Workforce Detection Design System - Video Demonstrator
+
+   Final Palette: Neutral white/gray/charcoal scientific tool, restrained
+   yellow-orange controls/selection/chartaccent, emerald/red ONLY for detection classes.
+   Semantics: Green (Hat / Class 0: #059669) & Red (Person / Class 1: #DC2626)
+   ========================================================================== */
+
+.vws-root {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  font-family: var(--font-sans, 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
+  color: var(--text-main, #0f172a);
+}
+
+/* --------------------------------------------------------------------------
+   1. Header Section (Compact single line)
+   -------------------------------------------------------------------------- */
+.vws-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-light, #e2e8f0);
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.vws-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.vws-header-icon-box {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #d97706;
+  flex-shrink: 0;
+}
+
+.vws-header-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-main, #0f172a);
+  margin: 0;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+.vws-header-sub {
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+  margin: 0;
+  line-height: 1.35;
+}
+
+.vws-header-dock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.vws-pill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.vws-pill-idle {
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+}
+
+.vws-pill-active {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #047857;
+}
+
+.vws-live-pulse-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #059669;
+  flex-shrink: 0;
+}
+
+/* --------------------------------------------------------------------------
+   2. Control Toolbar (>= 40px touch targets, compact & accessible)
+   -------------------------------------------------------------------------- */
+.vws-toolbar-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-light, #e2e8f0);
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.vws-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Keyboard-accessible File Upload */
+.vws-upload-wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.vws-sr-only-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+.vws-sr-only-input:focus-visible + .vws-file-trigger {
+  outline: 2px solid #d97706;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.25);
+}
+
+.vws-file-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  min-height: 40px;
+  background: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fde68a;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.vws-file-trigger:hover {
+  background: #fef3c7;
+  border-color: #d97706;
+}
+
+.vws-file-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  min-height: 40px;
+  background: #f8fafc;
+  border: 1px solid var(--border-light, #e2e8f0);
+  border-radius: 6px;
+  font-size: 12.5px;
+  color: var(--text-main, #0f172a);
+  max-width: 240px;
+  box-sizing: border-box;
+}
+
+.vws-file-meta-icon {
+  color: #d97706;
+  flex-shrink: 0;
+}
+
+.vws-filename {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  max-width: 140px;
+}
+
+.vws-filesize {
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  color: var(--text-muted, #64748b);
+  flex-shrink: 0;
+}
+
+/* Control Units (Model Select, Confidence Slider) */
+.vws-control-unit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+
+.vws-control-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  white-space: nowrap;
+}
+
+.vws-select-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.vws-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background: #ffffff;
+  border: 1px solid var(--border-main, #cbd5e1);
+  border-radius: 6px;
+  padding: 6px 28px 6px 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-main, #0f172a);
+  min-height: 40px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.vws-select:hover {
+  border-color: #94a3b8;
+}
+
+.vws-select:focus-visible {
+  outline: 2px solid #d97706;
+  outline-offset: 1px;
+  border-color: #d97706;
+}
+
+.vws-select-arrow {
+  position: absolute;
+  right: 8px;
+  pointer-events: none;
+  color: var(--text-muted, #64748b);
+  font-size: 11px;
+}
+
+/* Confidence Slider Unit */
+.vws-conf-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px;
+  background: #f8fafc;
+  border: 1px solid var(--border-light, #e2e8f0);
+  border-radius: 6px;
+  min-height: 40px;
+  box-sizing: border-box;
+}
+
+.vws-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 85px;
+  height: 5px;
+  border-radius: 3px;
+  background: #cbd5e1;
+  outline: none;
+  cursor: pointer;
+}
+
+.vws-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #d97706;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+
+.vws-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+.vws-slider:focus-visible {
+  outline: 2px solid #d97706;
+  outline-offset: 3px;
+}
+
+.vws-conf-val {
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  font-weight: 700;
+  color: #92400e;
+  min-width: 30px;
+  text-align: right;
+}
+
+/* Buttons */
+.vws-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 6px 16px;
+  min-height: 40px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  font-family: inherit;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.vws-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* Primary CTA Amber/Yellow-Orange with dark contrast text */
+.vws-btn-primary {
+  background: #d97706;
+  color: #0f172a;
+  border-color: #b45309;
+}
+
+.vws-btn-primary:hover:not(:disabled) {
+  background: #b45309;
+  color: #ffffff;
+}
+
+.vws-btn-pause {
+  background: #e2e8f0;
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+
+.vws-btn-pause:hover:not(:disabled) {
+  background: #cbd5e1;
+}
+
+.vws-btn-outline {
+  background: #ffffff;
+  color: var(--text-main, #0f172a);
+  border-color: var(--border-main, #cbd5e1);
+}
+
+.vws-btn-outline:hover:not(:disabled) {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.vws-btn-sm {
+  padding: 4px 10px;
+  min-height: 36px;
+  font-size: 12px;
+}
+
+/* --------------------------------------------------------------------------
+   3. Actionable Alert Toast / Banner
+   -------------------------------------------------------------------------- */
+.vws-alert-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  color: #b91c1c;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.vws-alert-body {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vws-alert-icon {
+  flex-shrink: 0;
+  color: #dc2626;
+}
+
+.vws-alert-text {
+  font-weight: 500;
+}
+
+.vws-alert-dismiss {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #b91c1c;
+  opacity: 0.7;
+  padding: 4px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vws-alert-dismiss:hover {
+  opacity: 1;
+  background: rgba(220, 38, 38, 0.1);
+}
+
+/* --------------------------------------------------------------------------
+   4. Dominant Analyzed Stage (Desktop: 420-460px height, Mobile: ~280px)
+   Light neutral canvas, filling stage completely without dark sidebars
+   -------------------------------------------------------------------------- */
+.vws-dominant-stage {
+  width: 100%;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-light, #e2e8f0);
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.vws-stage-viewport {
+  position: relative;
+  width: 100%;
+  min-height: 420px;
+  height: 440px;
+  max-height: 480px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f8fafc;
+  overflow: hidden;
+}
+
+/* Light Empty State When No File Selected */
+.vws-empty-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px 20px;
+  background: #f8fafc;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.vws-empty-icon-wrap {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1px solid var(--border-light, #e2e8f0);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted, #64748b);
+  margin-bottom: 10px;
+}
+
+.vws-empty-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-main, #0f172a);
+  margin: 0 0 4px 0;
+}
+
+.vws-empty-desc {
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+  line-height: 1.45;
+  margin: 0 0 14px 0;
+  max-width: 420px;
+}
+
+/* Pending / Ready State (File loaded, waiting to play or analyze) */
+.vws-pending-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px 20px;
+  color: var(--text-main, #0f172a);
+}
+
+.vws-pending-icon-wrap {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #d97706;
+  margin-bottom: 10px;
+}
+
+.vws-pending-title {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 4px 0;
+  color: var(--text-main, #0f172a);
+}
+
+.vws-pending-desc {
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+  margin: 0;
+  max-width: 360px;
+  line-height: 1.45;
+}
+
+/* Active Analyzed Stage (Frozen frame + SVG overlays) */
+.vws-analyzed-stage-inner {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 440px;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.vws-analyzed-img {
+  display: block;
+  max-width: 100%;
+  max-height: 440px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 4px;
+}
+
+.vws-analyzed-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.vws-detection-g {
+  transition: opacity 0.15s ease;
+}
+
+/* Stage Metadata Dock (Timestamp, Latency) */
+.vws-stage-meta-dock {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  z-index: 12;
+  flex-wrap: wrap;
+}
+
+.vws-stage-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.82);
+  color: #ffffff;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  font-weight: 500;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.vws-stage-pill-live {
+  background: rgba(5, 150, 105, 0.9);
+  border-color: rgba(167, 243, 208, 0.4);
+  font-family: var(--font-sans, inherit);
+  font-weight: 600;
+}
+
+.vws-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+/* --------------------------------------------------------------------------
+   5. Compact Per-Frame Counts Strip & Sampling Notice
+   -------------------------------------------------------------------------- */
+.vws-counts-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-light, #e2e8f0);
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.vws-counts-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.vws-count-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 12.5px;
+  font-weight: 500;
+  min-height: 34px;
+  box-sizing: border-box;
+}
+
+.vws-count-label {
+  opacity: 0.9;
+}
+
+.vws-count-val {
+  font-family: var(--font-mono, monospace);
+  font-weight: 700;
+  font-size: 13.5px;
+  min-width: 14px;
+  text-align: right;
+}
+
+/* Hat: Semantic Forest Emerald Green (Class 0) */
+.vws-count-hat {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #047857;
+}
+
+/* No Hat: Semantic Safety Crimson Red (Class 1) */
+.vws-count-person {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+}
+
+/* Total Objects */
+.vws-count-total {
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+}
+
+.vws-sampled-caption {
+  font-size: 11.5px;
+  color: var(--text-muted, #64748b);
+  line-height: 1.4;
+  max-width: 480px;
+}
+
+/* --------------------------------------------------------------------------
+   6. Smaller Companion Input Playback (Native Controls Usable)
+   -------------------------------------------------------------------------- */
+.vws-companion-section {
+  width: 100%;
+}
+
+.vws-companion-card {
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-light, #e2e8f0);
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  overflow: hidden;
+}
+
+.vws-companion-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-light, #e2e8f0);
+  background: #f8fafc;
+}
+
+.vws-companion-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.vws-companion-icon {
+  color: #d97706;
+  flex-shrink: 0;
+}
+
+.vws-companion-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-main, #0f172a);
+  margin: 0;
+  white-space: nowrap;
+}
+
+.vws-companion-filename {
+  font-size: 11.5px;
+  color: var(--text-muted, #64748b);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 280px;
+}
+
+.vws-companion-hint {
+  font-size: 11.5px;
+  color: var(--text-muted, #64748b);
+}
+
+.vws-companion-player-wrap {
+  position: relative;
+  padding: 10px 14px;
+  background: #0f172a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 130px;
+}
+
+.vws-companion-video {
+  width: 100%;
+  max-width: 640px;
+  max-height: 200px;
+  background: #000000;
+  border-radius: 4px;
+  outline: none;
+  display: block;
+}
+
+.vws-video-unloaded {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.vws-companion-empty-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px 14px;
+  color: #94a3b8;
+  font-size: 12px;
+  text-align: center;
+  background: #0f172a;
+  width: 100%;
+  border-radius: 4px;
+}
+
+/* --------------------------------------------------------------------------
+   7. Technical & Sampling Disclosure Details
+   -------------------------------------------------------------------------- */
+.vws-disclosure-container {
+  border: 1px solid var(--border-light, #e2e8f0);
+  border-radius: 6px;
+  background: var(--bg-card, #ffffff);
+  overflow: hidden;
+}
+
+.vws-disclosure-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  background: #f8fafc;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.12s ease;
+}
+
+.vws-disclosure-summary:hover {
+  background: #f1f5f9;
+  color: var(--text-main, #0f172a);
+}
+
+.vws-disclosure-summary::-webkit-details-marker {
+  display: none;
+}
+
+.vws-disclosure-container[open] > .vws-disclosure-summary {
+  border-bottom: 1px solid var(--border-light, #e2e8f0);
+}
+
+.vws-disclosure-content {
+  padding: 12px 14px;
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+  line-height: 1.5;
+}
+
+.vws-disclosure-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+}
+
+.vws-disclosure-item strong {
+  color: var(--text-main, #0f172a);
+  display: block;
+  margin-bottom: 3px;
+}
+
+.vws-disclosure-item p {
+  margin: 0;
+}
+
+/* --------------------------------------------------------------------------
+   8. Animation & Spinner Helpers
+   -------------------------------------------------------------------------- */
+.vws-spin {
+  animation: vws-spin-kf 0.9s linear infinite;
+}
+
+@keyframes vws-spin-kf {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   9. Responsive Breakpoints (Mobile 320px / 390px / 768px)
+   -------------------------------------------------------------------------- */
+@media (max-width: 768px) {
+  .vws-header-bar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .vws-header-dock {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .vws-toolbar-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .vws-toolbar-group {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .vws-file-meta {
+    max-width: 100%;
+    flex: 1;
+  }
+
+  .vws-stage-viewport {
+    min-height: 280px;
+    height: 280px;
+    max-height: 320px;
+  }
+
+  .vws-analyzed-stage-inner, .vws-analyzed-img {
+    max-height: 270px;
+  }
+
+  .vws-counts-strip {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .vws-counts-group {
+    justify-content: space-between;
+  }
+
+  .vws-companion-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 480px) {
+  .vws-root {
+    gap: 10px;
+  }
+
+  .vws-file-trigger {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .vws-control-unit {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .vws-select {
+    flex: 1;
+    min-width: 120px;
+  }
+
+  .vws-conf-box {
+    flex: 1;
+    justify-content: space-between;
+  }
+
+  .vws-slider {
+    width: 65px;
+  }
+
+  .vws-btn {
+    width: 100%;
+  }
+
+  .vws-count-pill {
+    flex: 1;
+    justify-content: center;
+    padding: 4px 6px;
+    font-size: 11.5px;
+  }
+
+  .vws-stage-viewport {
+    min-height: 260px;
+    height: 260px;
+    max-height: 280px;
+  }
+
+  .vws-stage-meta-dock {
+    bottom: 6px;
+    left: 6px;
+    gap: 4px;
+  }
+
+  .vws-stage-pill {
+    padding: 2px 6px;
+    font-size: 10.5px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   10. Accessibility: Focus-Visible & Reduced Motion
+   -------------------------------------------------------------------------- */
+:focus-visible {
+  outline: 2px solid #d97706 !important;
+  outline-offset: 2px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

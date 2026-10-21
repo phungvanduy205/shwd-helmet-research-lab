@@ -1,0 +1,67 @@
+{
+  "status": "requirements_frozen_dataset_not_yet_built",
+  "purpose": "Recognize a construction safety hardhat worn on a human head, exclude other headwear and occluders.",
+  "positive_rule": "A visually identifiable construction/industrial safety hardhat worn on a visible associated human head. Hardhat over a cap still qualifies when the hardhat is clearly identifiable.",
+  "negative_rule": "Bare head, ordinary cap, knit beanie, motorcycle/bicycle/sports helmet, hood, cloth, book, box, bag, board and detached hardhat are not compliant worn construction hardhats.",
+  "ambiguous_rule": "Fully obscured or unidentifiable headwear is unassessable. Do not invent a safety hardhat or force an unverifiable subtype label.",
+  "detector_compatibility": {
+    "0": "worn construction hardhat",
+    "1": "visible head without a construction hardhat, including ordinary headwear; never whole body"
+  },
+  "detached_object_annotation": "Do not label a detached helmet/object as class1 head. Use an explicit object-level subtype in the audit manifest and background for a head-only detector.",
+  "required_slices": [
+    "worn_construction_hardhat",
+    "bare_head",
+    "baseball_cap",
+    "knit_beanie",
+    "motorcycle_helmet",
+    "bicycle_sports_helmet",
+    "hood_or_cloth",
+    "book_notebook",
+    "box_bag_board",
+    "detached_construction_hardhat"
+  ],
+  "manifest_fields": [
+    "image_path",
+    "label_path",
+    "source",
+    "license",
+    "source_group",
+    "parent_id",
+    "split",
+    "construction_context_reviewed",
+    "headwear_subtype",
+    "bounding_box",
+    "review_status",
+    "synthetic",
+    "seen_by_model_sha256"
+  ],
+  "split_rules": [
+    "Keep original SHWD train/val/test membership frozen as the historical anchor.",
+    "Additional real photos must have source-group-disjoint train, val and test; all crops/frames/near-duplicates and synthetic children inherit their parent group split.",
+    "Use approximate70/15/15 supplemental source-group allocation, stratified where evidence permits. Report exact achieved counts and absent categories; never fabricate coverage.",
+    "All required subtypes need real reviewed coverage in validation and test before claiming all-category readiness. Synthetic evaluation must be reported separately.",
+    "Previously trained images may be repartitioned only for a new experiment initialized from a checkpoint proven not to have seen them. Such evaluation is a reused development holdout, not a fresh unseen benchmark.",
+    "Fine-tunes already trained on supplemental images cannot be evaluated as unseen on reallocated versions of those images.",
+    "Thresholds/checkpoint selection use validation only. Freeze test before training; record test reuse and model-selection history.",
+    "Emit one combined versioned dataset plus split/category/provenance manifests only after label, group, duplicate and coverage audits pass."
+  ],
+  "evaluation": {
+    "full_test": [
+      "per-class precision",
+      "per-class recall",
+      "mAP50",
+      "mAP50-95"
+    ],
+    "slice_metrics": [
+      "false hardhat acceptances / negative head instances",
+      "true construction hardhats retained / positive instances",
+      "false boxes on background",
+      "unassessable rate"
+    ],
+    "fixed_operating_point": "Same confidence/NMS/IoU for both models, selected on validation only.",
+    "required_reporting": "Show counts, denominators and uncertainty per category, and separate raw YOLO from postfilter results.",
+    "97_98_percent": "An experiment target only; specify metric and denominator. Not a promised all-category success rate."
+  },
+  "activation_gate": "No new serving activation from training completion alone; require category-specific heldout validation and report losses of true hardhats."
+}

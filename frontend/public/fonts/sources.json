@@ -1,0 +1,41 @@
+[
+  {
+    "file": "bricolage-grotesque.woff",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/bricolagegrotesque/BricolageGrotesque%5Bopsz,wdth,wght%5D.ttf",
+    "bytes": 83212,
+    "sha256": "dce6c1732318f35115e6412a74339747cf5b59828c03ca1addd7e709493bd0eb",
+    "vietnameseGlyphs": true,
+    "fixedAxes": {
+      "wdth": 100,
+      "opsz": 48
+    }
+  },
+  {
+    "file": "be-vietnam-pro-regular.woff",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/bevietnampro/BeVietnamPro-Regular.ttf",
+    "bytes": 51324,
+    "sha256": "8caac2d2a172e2d13f401842932cac4cb115470639cbf6a3dc2ba518b2762e5a",
+    "vietnameseGlyphs": true
+  },
+  {
+    "file": "be-vietnam-pro-medium.woff",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/bevietnampro/BeVietnamPro-Medium.ttf",
+    "bytes": 54060,
+    "sha256": "f3ce28061bf3330fefec83c10d95e47cf565a4c8d390ed74aed5b3019568a22f",
+    "vietnameseGlyphs": true
+  },
+  {
+    "file": "be-vietnam-pro-semibold.woff",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/bevietnampro/BeVietnamPro-SemiBold.ttf",
+    "bytes": 54156,
+    "sha256": "90a9a4b9b4337f9edb3f7f809eb53837e7c271d439a8be60a94314f07426f66c",
+    "vietnameseGlyphs": true
+  },
+  {
+    "file": "be-vietnam-pro-bold.woff",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/bevietnampro/BeVietnamPro-Bold.ttf",
+    "bytes": 55108,
+    "sha256": "4a2a342b9f0c739b21e93c7e3f18cb19676d28b30cb219490e8ef3579ac24021",
+    "vietnameseGlyphs": true
+  }
+]

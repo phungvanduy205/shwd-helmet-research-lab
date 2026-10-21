@@ -1,0 +1,1055 @@
+/* ==========================================================================
+   Dataset Explorer Layout Candidate
+   Theme: Amber #D97706 + Warm Neutral (No Blue/Purple)
+   Density: Compact Scientific Data Explorer (Variance 3, Motion 3, Density 5)
+   Scope: strictly isolated under .dataset-browser
+   ========================================================================== */
+
+/* Scoped Container Reset */
+.dataset-browser.rs-container,
+.dataset-browser {
+  display: block !important;
+  gap: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+  font-family: inherit;
+  color: var(--text-main, #252722);
+  background: transparent;
+}
+
+.dataset-browser * {
+  box-sizing: border-box;
+}
+
+/* Monospace font token */
+.dataset-browser .mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------------------------
+   Header: Left-aligned, compact, product-specific hierarchy
+   -------------------------------------------------------------------------- */
+.dataset-browser .ds-header {
+  text-align: left;
+  margin: 0 0 16px 0;
+  padding: 0;
+}
+
+.dataset-browser .ds-title {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #252722;
+  margin: 0 0 4px 0;
+  letter-spacing: -0.015em;
+}
+
+.dataset-browser .ds-subtitle {
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: #575a53;
+  margin: 0;
+  font-weight: 400;
+}
+
+/* --------------------------------------------------------------------------
+   Filter Surface: Radius 20, Neutral Border, 16px Padding
+   -------------------------------------------------------------------------- */
+.dataset-browser .ds-filter-card {
+  background-color: #ffffff;
+  border: 1px solid var(--border-main, #e4e2da);
+  border-radius: 20px;
+  padding: 16px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+}
+
+.dataset-browser .ds-filter-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  width: 100%;
+}
+
+.dataset-browser .ds-filter-row-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.dataset-browser .ds-filter-row-bottom {
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.dataset-browser .ds-filter-row-left {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.dataset-browser .ds-filter-row-right {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  flex: 0 0 auto;
+}
+
+/* Field & Labels */
+.dataset-browser .ds-field {
+  display: flex;
+  flex-direction: column;
+}
+
+.dataset-browser .ds-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  color: #55584f;
+  margin-bottom: 6px;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.dataset-browser .ds-label-spacer {
+  display: block;
+  font-size: 12px;
+  line-height: 1;
+  margin-bottom: 6px;
+  user-select: none;
+}
+
+.dataset-browser .ds-field-search {
+  min-width: 0;
+}
+
+.dataset-browser .ds-field-split {
+  flex: 0 0 auto;
+}
+
+.dataset-browser .ds-field-class {
+  width: 200px;
+  min-width: 170px;
+}
+
+.dataset-browser .ds-field-reset {
+  flex: 0 0 auto;
+}
+
+.dataset-browser .ds-field-pagesize {
+  width: 120px;
+}
+
+.dataset-browser .ds-field-view {
+  flex: 0 0 auto;
+}
+
+/* --------------------------------------------------------------------------
+   Search Input (Flex wrapper prevents icon-placeholder overlap)
+   -------------------------------------------------------------------------- */
+.dataset-browser .ds-search {
+  display: flex;
+  align-items: center;
+  position: relative;
+  background-color: #ffffff;
+  border: 1px solid var(--border-main, #e4e2da);
+  border-radius: 12px;
+  height: 44px;
+  box-sizing: border-box;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.dataset-browser .ds-search:focus-within {
+  border-color: #d97706;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.16);
+}
+
+.dataset-browser .ds-search-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 100%;
+  flex-shrink: 0;
+  color: #71746b;
+  pointer-events: none;
+}
+
+/* Scoped override to defeat global input[type=text] !important padding */
+.dataset-browser .ds-search input,
+.dataset-browser .ds-search input[type="text"],
+.dataset-browser input[type="text"].ds-search-input {
+  flex: 1 1 auto;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 100% !important;
+  min-height: 40px !important;
+  border: none !important;
+  outline: none !important;
+  background: transparent !important;
+  padding: 0 12px 0 0 !important;
+  margin: 0 !important;
+  font-family: inherit !important;
+  font-size: 14px !important;
+  line-height: 42px !important;
+  color: #252722 !important;
+  box-sizing: border-box !important;
+  box-shadow: none !important;
+}
+
+.dataset-browser .ds-search input::placeholder {
+  color: #71746b;
+  opacity: 1;
+}
+
+/* --------------------------------------------------------------------------
+   Select Dropdowns (Scoped override for 44px height & chevron styling)
+   -------------------------------------------------------------------------- */
+.dataset-browser select.ds-select {
+  height: 44px !important;
+  min-height: 44px !important;
+  width: 100% !important;
+  background-color: #ffffff !important;
+  border: 1px solid var(--border-main, #e4e2da) !important;
+  border-radius: 12px !important;
+  padding: 0 32px 0 12px !important;
+  font-family: inherit !important;
+  font-size: 14px !important;
+  color: #252722 !important;
+  cursor: pointer !important;
+  box-sizing: border-box !important;
+  transition: border-color 160ms ease, box-shadow 160ms ease !important;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 10px center !important;
+}
+
+.dataset-browser select.ds-select:focus-visible,
+.dataset-browser select.ds-select:focus {
+  border-color: #d97706 !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.16) !important;
+}
+
+/* --------------------------------------------------------------------------
+   Button Base (.ds-button only, no .btn)
+   -------------------------------------------------------------------------- */
+.dataset-browser .ds-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  color: #252722;
+  background-color: #ffffff;
+  border: 1px solid var(--border-main, #e4e2da);
+  border-radius: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  box-sizing: border-box;
+  text-decoration: none;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+  user-select: none;
+}
+
+.dataset-browser .ds-button:hover:not(:disabled) {
+  background-color: #faf9f6;
+  border-color: #d4d2c8;
+}
+
+.dataset-browser .ds-button:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.dataset-browser .ds-button:focus-visible {
+  outline: none;
+  border-color: #d97706;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.2);
+}
+
+.dataset-browser .ds-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* Reset Button */
+.dataset-browser .ds-reset-btn {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 13px;
+  color: #b45309;
+  background-color: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.dataset-browser .ds-reset-btn:hover:not(:disabled) {
+  background-color: #fef3c7;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+
+/* Segmented Button Groups (Split & View Toggle) */
+.dataset-browser .ds-split-group,
+.dataset-browser .ds-view-group {
+  display: inline-flex;
+  align-items: stretch;
+  background-color: #f0eee7;
+  border: none;
+  border-radius: 12px;
+  padding: 0;
+  height: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.dataset-browser .ds-split-btn {
+  height: 44px;
+  min-height: 44px;
+  border: none;
+  border-radius: 12px;
+  padding: 0 13px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #55584f;
+  background: transparent;
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.dataset-browser .ds-split-btn:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.6);
+  color: #252722;
+}
+
+.dataset-browser .ds-split-btn.is-active {
+  background-color: #fff3d6;
+  color: #92400e;
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.dataset-browser .ds-split-btn.is-active:hover {
+  background-color: #ffedc2;
+}
+
+/* View Mode Buttons (Strictly 40px width, no shrinking, no clipping) */
+.dataset-browser .ds-view-group {
+  width: 88px;
+  min-width: 88px;
+}
+
+.dataset-browser .ds-view-btn {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  color: #62655c;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dataset-browser .ds-view-btn:hover:not(:disabled) {
+  color: #252722;
+  background-color: rgba(255, 255, 255, 0.6);
+}
+
+.dataset-browser .ds-view-btn.is-active {
+  background-color: #fff3d6;
+  color: #92400e;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+/* --------------------------------------------------------------------------
+   Results Bar (Top count, GT legend & quick pagination)
+   -------------------------------------------------------------------------- */
+.dataset-browser .ds-results-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+  min-height: 38px;
+}
+
+.dataset-browser .ds-results-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.dataset-browser .ds-results-count {
+  font-size: 14px;
+  color: #62655c;
+}
+
+.dataset-browser .ds-results-count strong {
+  color: #252722;
+  font-weight: 600;
+}
+
+.dataset-browser .ds-total-caption {
+  color: #71746b;
+  font-size: 13px;
+}
+
+.dataset-browser .ds-loading-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  color: #d97706;
+  font-weight: 500;
+}
+
+.dataset-browser .ds-gt-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 10px;
+  background-color: #ffffff;
+  border: 1px solid var(--border-main, #e4e2da);
+  border-radius: 20px;
+  font-size: 12px;
+}
+
+.dataset-browser .ds-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #55584f;
+}
+
+.dataset-browser .ds-legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.dataset-browser .ds-legend-hat {
+  background-color: #f59e0b;
+}
+
+.dataset-browser .ds-legend-head {
+  background-color: #62655c;
+}
+
+.dataset-browser .ds-pagination-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dataset-browser .ds-page-btn {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 13px;
+  border-radius: 12px;
+}
+
+.dataset-browser .ds-page-info {
+  font-size: 13.5px;
+  color: #55584f;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   Grid View & Real Native Button Cards
+   -------------------------------------------------------------------------- */
+.dataset-browser .ds-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  width: 100%;
+}
+
+@media (max-width: 1120px) {
+  .dataset-browser .ds-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .dataset-browser .ds-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .dataset-browser .ds-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Card: Real native button, zero outer padding, 16px radius */
+.dataset-browser button.ds-card,
+.dataset-browser .ds-card {
+  display: flex;
+  flex-direction: column;
+  background-color: #ffffff;
+  border: 1px solid var(--border-main, #e4e2da);
+  border-radius: 16px;
+  overflow: hidden;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+  position: relative;
+  outline: none;
+  width: 100%;
+}
+
+.dataset-browser .ds-card:hover {
+  border-color: #d97706;
+  box-shadow: 0 4px 16px rgba(217, 119, 6, 0.12);
+  transform: translateY(-2px);
+}
+
+.dataset-browser .ds-card:focus-visible {
+  border-color: #d97706;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.25);
+}
+
+.dataset-browser .ds-card:active {
+  transform: translateY(0);
+}
+
+.dataset-browser .ds-card-media {
+  position: relative;
+  width: 100%;
+  height: 180px;
+  background-color: #faf8f5;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dataset-browser .ds-card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.dataset-browser .ds-card-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.dataset-browser .ds-card-body {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 14px 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background-color: #ffffff;
+  border-top: 1px solid #f0eee7;
+}
+
+.dataset-browser .ds-card-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dataset-browser .ds-card-row-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #62655c;
+}
+
+.dataset-browser .ds-card-filename {
+  font-size: 14px;
+  font-weight: 600;
+  color: #252722;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dataset-browser .ds-card-dim {
+  font-size: 12px;
+  color: #62655c;
+}
+
+.dataset-browser .ds-card-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Badges */
+.dataset-browser .ds-badge-split {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 4px;
+  letter-spacing: 0.02em;
+  display: inline-block;
+  line-height: 1.2;
+}
+
+.dataset-browser .ds-badge-split-train {
+  background-color: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+
+.dataset-browser .ds-badge-split-val {
+  background-color: #f0fdf4;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+.dataset-browser .ds-badge-split-test {
+  background-color: #faf9f6;
+  color: #55584f;
+  border: 1px solid #d4d2c8;
+}
+
+.dataset-browser .ds-badge-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 2px 6px;
+  border-radius: 4px;
+  line-height: 1;
+}
+
+.dataset-browser .ds-badge-hat {
+  background-color: rgba(245, 158, 11, 0.12);
+  color: #b45309;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.dataset-browser .ds-badge-head {
+  background-color: rgba(98, 101, 92, 0.12);
+  color: #55584f;
+  border: 1px solid rgba(98, 101, 92, 0.3);
+}
+
+/* --------------------------------------------------------------------------
+   List View: Table with Local Horizontal Scroll
+   -------------------------------------------------------------------------- */
+.dataset-browser .ds-table-container {
+  width: 100%;
+  overflow-x: auto;
+  background-color: #ffffff;
+  border: 1px solid var(--border-main, #e4e2da);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.dataset-browser .ds-table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13.5px;
+}
+
+.dataset-browser .ds-table thead tr {
+  background-color: #faf9f6;
+  border-bottom: 1px solid var(--border-main, #e4e2da);
+}
+
+.dataset-browser .ds-table th {
+  padding: 10px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #55584f;
+}
+
+.dataset-browser .ds-table tbody tr {
+  border-bottom: 1px solid #f0eee7;
+  transition: background-color 150ms ease;
+  cursor: pointer;
+}
+
+.dataset-browser .ds-table tbody tr:hover {
+  background-color: #fffbeb;
+}
+
+.dataset-browser .ds-table td {
+  padding: 8px 14px;
+  vertical-align: middle;
+  color: #34362f;
+}
+
+.dataset-browser .ds-table-thumb {
+  width: 60px;
+  height: 44px;
+  position: relative;
+  background-color: #faf8f5;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid #e4e2da;
+}
+
+.dataset-browser .ds-table-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.dataset-browser .ds-table-btn {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  border-radius: 6px;
+}
+
+/* --------------------------------------------------------------------------
+   Bottom Pagination Bar
+   -------------------------------------------------------------------------- */
+.dataset-browser .ds-pagination-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-main, #e4e2da);
+}
+
+/* --------------------------------------------------------------------------
+   Loading Skeleton (8 Reserved Cards) & Shimmer
+   -------------------------------------------------------------------------- */
+.dataset-browser .ds-skeleton-card {
+  background-color: #ffffff;
+  border: 1px solid var(--border-main, #e4e2da);
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.dataset-browser .ds-skeleton-media {
+  height: 180px;
+  background: linear-gradient(90deg, #faf9f6 25%, #f0eee7 50%, #faf9f6 75%);
+  background-size: 200% 100%;
+  animation: ds-shimmer 1.5s infinite;
+}
+
+.dataset-browser .ds-skeleton-body {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dataset-browser .ds-skeleton-line {
+  height: 12px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #faf9f6 25%, #f0eee7 50%, #faf9f6 75%);
+  background-size: 200% 100%;
+  animation: ds-shimmer 1.5s infinite;
+}
+
+.dataset-browser .ds-skeleton-line-title {
+  width: 60%;
+}
+
+.dataset-browser .ds-skeleton-line-sub {
+  width: 85%;
+}
+
+@keyframes ds-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.dataset-browser .ds-spin {
+  animation: ds-spin 1s linear infinite;
+  color: #d97706;
+}
+
+@keyframes ds-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Feedback States: Error & Empty
+   -------------------------------------------------------------------------- */
+.dataset-browser .ds-error-banner {
+  padding: 14px 18px;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  color: #b91c1c;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.dataset-browser .ds-error-text {
+  font-size: 14px;
+}
+
+.dataset-browser .ds-error-retry {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  background-color: #ffffff;
+  border-color: #fca5a5;
+  color: #b91c1c;
+  font-size: 13px;
+  border-radius: 6px;
+}
+
+.dataset-browser .ds-error-retry:hover {
+  background-color: #fef2f2;
+  border-color: #f87171;
+}
+
+.dataset-browser .ds-empty-state {
+  padding: 48px 20px;
+  text-align: center;
+  background-color: #ffffff;
+  border: 1px dashed var(--border-main, #d4d2c8);
+  border-radius: 16px;
+  margin-top: 12px;
+  margin-bottom: 16px;
+}
+
+.dataset-browser .ds-empty-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0 0 8px 0;
+  color: #252722;
+}
+
+.dataset-browser .ds-empty-desc {
+  font-size: 14px;
+  color: #62655c;
+  margin: 0 0 16px 0;
+}
+
+.dataset-browser .ds-empty-reset-btn {
+  background-color: #d97706;
+  border-color: #d97706;
+  color: #281707;
+  min-height: 44px;
+  padding: 0 18px;
+  font-weight: 500;
+}
+
+.dataset-browser .ds-empty-reset-btn:hover {
+  background-color: #b45309;
+  border-color: #b45309;
+  color: #ffffff;
+}
+
+/* --------------------------------------------------------------------------
+   Mobile Stack (<=640px)
+   -------------------------------------------------------------------------- */
+@media (max-width: 640px) {
+  .dataset-browser .ds-filter-row-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dataset-browser .ds-search input[type="text"],
+  .dataset-browser select.ds-select {
+    font-size: 16px !important;
+  }
+  .dataset-browser .ds-filter-card {
+    padding: 12px;
+    border-radius: 16px;
+  }
+
+  .dataset-browser .ds-filter-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .dataset-browser .ds-field-search,
+  .dataset-browser .ds-field-split {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .dataset-browser .ds-split-group {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    width: 100%;
+  }
+
+  .dataset-browser .ds-split-btn {
+    width: 100%;
+    padding: 0 4px;
+    font-size: 13px;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .dataset-browser .ds-filter-row-bottom {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .dataset-browser .ds-filter-row-left {
+    display: contents;
+  }
+
+  .dataset-browser .ds-field-class {
+    grid-column: 1 / 2;
+    grid-row: 1;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .dataset-browser .ds-filter-row-right {
+    display: contents;
+  }
+
+  .dataset-browser .ds-field-pagesize {
+    grid-column: 2 / 3;
+    grid-row: 1;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .dataset-browser .ds-field-reset {
+    grid-column: 1 / 2;
+    width: 100%;
+    align-self: end;
+  }
+
+  .dataset-browser .ds-label-spacer {
+    display: none;
+  }
+
+  .dataset-browser .ds-reset-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .dataset-browser .ds-field-view {
+    grid-column: 2 / 3;
+    width: 100%;
+  }
+
+  .dataset-browser .ds-view-group {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .dataset-browser .ds-view-btn {
+    width: 100%;
+  }
+
+  .dataset-browser .ds-results-bar,
+  .dataset-browser .ds-pagination-bottom {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .dataset-browser .ds-pagination-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .dataset-browser .ds-page-btn {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Accessibility: Reduced Motion
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .dataset-browser * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .dataset-browser :is(.ds-card, .ds-button) {
+    transform: none !important;
+  }
+}
+
+@media (max-width: 360px) {
+  .dataset-browser .ds-field-class {
+    grid-column: 1 / -1;
+  }
+
+  .dataset-browser .ds-field-pagesize {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

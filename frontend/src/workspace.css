@@ -1,0 +1,1364 @@
+/* ==========================================================================
+   SCIENTIFIC EXPERIMENT WORKSPACE THEME - NEUTRAL CHARCOAL / YELLOW-ORANGE
+   Safety Helmet Workforce Detection Design System (SHWD)
+
+   Final Palette: Neutral white/gray/charcoal scientific tool, restrained
+   yellow-orange controls/selection/chartaccent, emerald/red ONLY for detection classes.
+   No blue/purple/cream paper laboratory theme, gradients, theatrical branding.
+   Semantics: Hat (Class 0: #059669) & Person / Without Helmet (Class 1: #DC2626)
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Root Design Tokens
+   -------------------------------------------------------------------------- */
+:root {
+  /* Surfaces: Neutral White & Slate / Cool Gray */
+  --bg-app: #F8FAFC;
+  --bg-card: #FFFFFF;
+  --bg-surface: #FFFFFF;
+  --bg-card-subtle: #F1F5F9;
+  --bg-surface-subtle: #F1F5F9;
+  --bg-card-muted: #E2E8F0;
+  --bg-card-hover: #F8FAFC;
+
+  /* Media & Viewport Stage (Neutral Scientific Canvas) */
+  --bg-stage: #F8FAFC;
+  --bg-stage-surface: #F1F5F9;
+  --bg-stage-subtle: #E2E8F0;
+  --stage-border: #E2E8F0;
+
+  /* Neutral Charcoal & Slate Typography */
+  --text-main: #0F172A;
+  --text-primary: #0F172A;
+  --text-secondary: #334155;
+  --text-muted: #64748B;
+  --text-faint: #94A3B8;
+  --text-inverse: #FFFFFF;
+
+  /* Borders */
+  --border-light: #E2E8F0;
+  --border-main: #CBD5E1;
+  --border-strong: #94A3B8;
+  --border-focus: #D97706;
+
+  /* Restrained Yellow-Orange Accent (Vàng Cam) */
+  --primary: #D97706;
+  --primary-hover: #B45309;
+  --primary-active: #92400E;
+  --primary-light: #FFFBEB;
+  --primary-border: #FDE68A;
+  --primary-text: #92400E;
+  --primary-badge: #FEF3C7;
+
+  /* Backward Compatibility Aliases -> Restrained Yellow-Orange & Charcoal */
+  --ochre-primary: #D97706 !important;
+  --ochre-dark: #B45309 !important;
+  --ochre-deep: #92400E !important;
+  --ochre-light: #FFFBEB !important;
+  --ochre-border: #FDE68A !important;
+  --ochre-text: #92400E !important;
+
+  --amber-primary: #D97706 !important;
+  --amber-dark: #B45309 !important;
+  --amber-deeper: #92400E !important;
+  --amber-light: #FFFBEB !important;
+  --amber-border: #FDE68A !important;
+
+  --jade-primary: #D97706 !important;
+  --jade-dark: #B45309 !important;
+  --jade-deep: #92400E !important;
+  --jade-light: #FFFBEB !important;
+  --jade-border: #FDE68A !important;
+
+  --teal-primary: #475569 !important;
+  --teal-dark: #334155 !important;
+  --teal-light: #F1F5F9 !important;
+  --teal-border: #CBD5E1 !important;
+
+  /* Model 1 & Model 2 Colors (YOLOv8 vs YOLO11) */
+  --model1-color: #D97706;
+  --model1-bg: #FFFBEB;
+  --model1-border: #FDE68A;
+
+  --model2-color: #475569;
+  --model2-bg: #F1F5F9;
+  --model2-border: #CBD5E1;
+
+  /* Strict Semantic Detections ONLY */
+  /* Class 0: Hat (Vùng đầu có mũ bảo hộ) -> Forest Emerald Green */
+  --class-hat: #059669;
+  --class-hat-dark: #047857;
+  --class-hat-light: #ECFDF5;
+  --class-hat-border: #A7F3D0;
+  --class-hat-glow: rgba(5, 150, 105, 0.16);
+
+  /* Class 1: Person (Vùng đầu không đội mũ) -> Safety Crimson Red */
+  --class-person: #DC2626;
+  --class-person-dark: #B91C1C;
+  --class-person-light: #FEF2F2;
+  --class-person-border: #FECACA;
+  --class-person-glow: rgba(220, 38, 38, 0.16);
+
+  /* General Status Semantics */
+  --danger-primary: #DC2626;
+  --danger-dark: #B91C1C;
+  --danger-light: #FEF2F2;
+  --danger-border: #FECACA;
+
+  --warning-primary: #D97706;
+  --warning-light: #FFFBEB;
+  --warning-border: #FDE68A;
+
+  --success-primary: #059669;
+  --success-light: #ECFDF5;
+  --success-border: #A7F3D0;
+
+  /* Typography Scale - Local/Cached Be Vietnam Pro with system fallbacks */
+  --font-sans: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Elevation (Restrained, subtle scientific tool shadows) */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.07);
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06);
+  --shadow-elevated: 0 4px 12px rgba(15, 23, 42, 0.08);
+
+  /* Radii */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+}
+
+/* --------------------------------------------------------------------------
+   2. Base Document Resets & Typography
+   -------------------------------------------------------------------------- */
+html, body {
+  background-color: var(--bg-app) !important;
+  color: var(--text-main) !important;
+  font-family: var(--font-sans) !important;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-sans) !important;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--text-main) !important;
+}
+
+/* Max Container Width 1440px */
+.content-body {
+  max-width: 1440px !important;
+  padding: 16px 20px 40px !important;
+}
+
+@media (max-width: 768px) {
+  .content-body {
+    padding: 10px 12px 28px !important;
+  }
+}
+
+/* Fallback loading indicator */
+.ws-screen-fallback {
+  padding: 32px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* --------------------------------------------------------------------------
+   3. Header & Navigation Theme
+   -------------------------------------------------------------------------- */
+.lab-header {
+  background: #FFFFFF !important;
+  border-bottom: 1px solid var(--border-light) !important;
+  box-shadow: var(--shadow-xs) !important;
+}
+
+.lab-header-inner {
+  max-width: 1440px !important;
+}
+
+.lab-brand-icon {
+  background: var(--primary-light) !important;
+  border: 1px solid var(--primary-border) !important;
+  color: var(--primary-text) !important;
+}
+
+.lab-brand-text {
+  color: var(--text-main) !important;
+}
+
+.lab-brand-sub {
+  background: var(--bg-card-subtle) !important;
+  border-color: var(--border-light) !important;
+  color: var(--text-muted) !important;
+}
+
+.lab-nav-item {
+  color: var(--text-muted) !important;
+  min-height: 38px;
+}
+
+.lab-nav-item:hover {
+  color: var(--text-main) !important;
+  background: var(--bg-card-subtle) !important;
+}
+
+.lab-nav-item.active {
+  color: var(--primary-text) !important;
+  background: var(--primary-light) !important;
+  border-color: var(--primary-border) !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+
+.lab-nav-item.active svg {
+  color: var(--primary) !important;
+}
+
+.lab-nav-item.active .lab-nav-badge {
+  background: var(--primary-badge) !important;
+  color: var(--primary-text) !important;
+  border-color: var(--primary-border) !important;
+}
+
+.status-dot {
+  background: var(--primary) !important;
+}
+
+.status-dot.dot-ready {
+  background: var(--class-hat) !important;
+}
+
+.status-dot.dot-warning {
+  background: var(--warning-primary) !important;
+}
+
+.status-dot.dot-error {
+  background: var(--danger-primary) !important;
+}
+
+/* --------------------------------------------------------------------------
+   4. Common App Components: Cards, Buttons, Badges, Tables
+   -------------------------------------------------------------------------- */
+.card {
+  background: #FFFFFF !important;
+  border: 1px solid var(--border-light) !important;
+  border-radius: var(--radius-md) !important;
+  box-shadow: var(--shadow-card) !important;
+}
+
+.card-header {
+  border-bottom: 1px solid var(--border-light) !important;
+}
+
+.metric-box {
+  background: var(--bg-card-subtle) !important;
+  border: 1px solid var(--border-light) !important;
+}
+
+.btn {
+  font-family: var(--font-sans) !important;
+  min-height: 38px;
+  border-radius: var(--radius-md) !important;
+}
+
+/* Primary Button: Amber/Yellow-Orange with dark contrast text */
+.btn-primary, .btn-ochre, .btn-teal {
+  background: var(--primary) !important;
+  border-color: var(--primary-hover) !important;
+  color: #0F172A !important;
+  font-weight: 600 !important;
+}
+
+.btn-primary:hover, .btn-ochre:hover, .btn-teal:hover {
+  background: var(--primary-hover) !important;
+  border-color: var(--primary-active) !important;
+  color: #FFFFFF !important;
+}
+
+.badge-amber, .badge-teal, .badge-jade, .badge-ochre {
+  background: var(--primary-light) !important;
+  color: var(--primary-text) !important;
+  border-color: var(--primary-border) !important;
+}
+
+.badge-val {
+  background: var(--primary-light) !important;
+  color: var(--primary-text) !important;
+  border-color: var(--primary-border) !important;
+}
+
+.badge-hat {
+  background: var(--class-hat-light) !important;
+  color: var(--class-hat-dark) !important;
+  border-color: var(--class-hat-border) !important;
+}
+
+.badge-person {
+  background: var(--class-person-light) !important;
+  color: var(--class-person-dark) !important;
+  border-color: var(--class-person-border) !important;
+}
+
+.data-table th {
+  background: var(--bg-card-subtle) !important;
+  color: var(--text-muted) !important;
+  border-bottom: 1px solid var(--border-main) !important;
+}
+
+.data-table td {
+  border-bottom: 1px solid var(--border-light) !important;
+  color: var(--text-main) !important;
+}
+
+.data-table tr:hover td {
+  background: var(--bg-card-subtle) !important;
+}
+
+.form-control:focus {
+  border-color: var(--primary) !important;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.15) !important;
+}
+
+/* --------------------------------------------------------------------------
+   5. Preserved Image & SVG Overlay Coordinate Alignments
+   -------------------------------------------------------------------------- */
+.analyzed-frame-box {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.analyzed-stage-inner {
+  position: relative;
+  max-width: 100%;
+  max-height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+}
+
+.analyzed-img {
+  display: block;
+  max-width: 100%;
+  max-height: 440px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+}
+
+.analyzed-svg-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.detection-box-group {
+  transition: opacity 0.15s ease;
+}
+
+/* ==========================================================================
+   6. Workspace Detection Markup Styles (ws-*)
+   ========================================================================== */
+
+.ws-camera-root {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  font-family: var(--font-sans);
+}
+
+/* 1. Compact Header Bar (Single line, no giant icon box or subtitles) */
+.ws-header-compact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 2px;
+  min-height: 32px;
+}
+
+.ws-header-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-main);
+  margin: 0;
+  line-height: 1.25;
+}
+
+.ws-health-dock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ws-health-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ws-pill-ready {
+  background: var(--class-hat-light);
+  border: 1px solid var(--class-hat-border);
+  color: var(--class-hat-dark);
+}
+
+.ws-pill-warning {
+  background: var(--warning-light);
+  border: 1px solid var(--warning-border);
+  color: var(--primary-text);
+}
+
+.ws-pill-danger {
+  background: var(--danger-light);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-primary);
+}
+
+.ws-pill-idle {
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-light);
+  color: var(--text-muted);
+}
+
+.ws-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.ws-status-dot.dot-ready, .ws-status-dot.is-ready {
+  background: var(--class-hat);
+}
+
+.ws-status-dot.dot-warning, .ws-status-dot.is-warning {
+  background: var(--primary);
+}
+
+.ws-status-dot.dot-error, .ws-status-dot.dot-danger, .ws-status-dot.is-danger {
+  background: var(--danger-primary);
+}
+
+.ws-status-dot.dot-idle {
+  background: var(--text-faint);
+}
+
+.ws-health-refresh-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: inherit;
+  padding: 2px 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.75;
+  border-radius: var(--radius-sm);
+}
+
+.ws-health-refresh-btn:hover {
+  opacity: 1;
+}
+
+/* 2. Honest & Actionable Notice Banner */
+.ws-notice-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+}
+
+.ws-notice-warning {
+  background: var(--warning-light);
+  border: 1px solid var(--warning-border);
+  color: var(--primary-text);
+}
+
+.ws-notice-danger {
+  background: var(--danger-light);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-primary);
+}
+
+.ws-notice-content {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ws-notice-icon {
+  flex-shrink: 0;
+}
+
+.ws-notice-text {
+  font-size: 12.5px;
+}
+
+/* Actionable Alert Toasts */
+.ws-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+}
+
+.ws-alert-danger {
+  background: var(--danger-light);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-primary);
+}
+
+.ws-alert-warning {
+  background: var(--warning-light);
+  border: 1px solid var(--warning-border);
+  color: var(--primary-text);
+}
+
+.ws-alert-body {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ws-alert-icon {
+  flex-shrink: 0;
+}
+
+.ws-alert-close {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: inherit;
+  opacity: 0.7;
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ws-alert-close:hover {
+  opacity: 1;
+}
+
+/* 3. Unified Control Toolbar (Source, Action, Model, Confidence, Options) */
+.ws-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 8px 12px;
+  background: #FFFFFF;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
+}
+
+.ws-toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ws-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* Single 3-segment source switcher (Camera / Ảnh / Video) */
+.ws-tab-group {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+}
+
+.ws-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 0.12s ease;
+  min-height: 38px;
+  min-width: 40px;
+  font-family: inherit;
+  user-select: none;
+}
+
+.ws-tab-btn:hover {
+  color: var(--text-main);
+}
+
+.ws-tab-btn.is-active {
+  background: #FFFFFF;
+  color: var(--primary-text);
+  font-weight: 600;
+  box-shadow: var(--shadow-xs);
+}
+
+/* Buttons (Touch targets >= 38-40px) */
+.ws-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  font-family: inherit;
+  min-height: 38px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ws-btn:active {
+  transform: translateY(1px);
+}
+
+.ws-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Primary CTA Button: Amber/Yellow-Orange with dark contrast text */
+.ws-btn-primary {
+  background: var(--primary);
+  color: #0F172A;
+  border-color: var(--primary-hover);
+  font-weight: 600;
+}
+
+.ws-btn-primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+  color: #FFFFFF;
+}
+
+.ws-btn-danger {
+  background: var(--danger-primary);
+  color: #FFFFFF;
+  border-color: var(--danger-dark);
+}
+
+.ws-btn-danger:hover:not(:disabled) {
+  background: var(--danger-dark);
+}
+
+.ws-btn-outline {
+  background: #FFFFFF;
+  color: var(--text-main);
+  border-color: var(--border-main);
+}
+
+.ws-btn-outline:hover:not(:disabled) {
+  background: var(--bg-card-subtle);
+  border-color: var(--border-strong);
+}
+
+.ws-btn-ghost {
+  background: transparent;
+  color: var(--text-muted);
+  border-color: transparent;
+}
+
+.ws-btn-ghost:hover:not(:disabled) {
+  background: var(--bg-card-subtle);
+  color: var(--text-main);
+}
+
+.ws-btn-sm {
+  padding: 4px 10px;
+  font-size: 12px;
+  min-height: 32px;
+}
+
+.ws-btn-icon {
+  padding: 6px;
+  min-height: 32px;
+  min-width: 32px;
+}
+
+/* Parameters Control Units */
+.ws-control-unit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ws-control-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.ws-control-label-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Pill Toggle (YOLOv8 / YOLO11) */
+.ws-pill-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+}
+
+.ws-pill-option {
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 0.12s ease;
+  min-height: 32px;
+}
+
+.ws-pill-option:hover {
+  color: var(--text-main);
+}
+
+.ws-pill-option.is-active {
+  background: #FFFFFF;
+  color: var(--primary-text);
+  box-shadow: var(--shadow-xs);
+}
+
+/* Confidence Slider */
+.ws-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 85px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--border-main);
+  outline: none;
+  cursor: pointer;
+}
+
+.ws-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--primary);
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+}
+
+.ws-conf-val {
+  font-size: 12px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--primary-text);
+  min-width: 32px;
+}
+
+/* Disclosure Toggles */
+.ws-disclosure {
+  position: relative;
+}
+
+.ws-disclosure-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  user-select: none;
+  min-height: 36px;
+}
+
+.ws-disclosure-trigger:hover {
+  color: var(--text-main);
+  background: var(--bg-card-muted);
+}
+
+.ws-disclosure-trigger::-webkit-details-marker {
+  display: none;
+}
+
+.ws-disclosure-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 170px;
+  background: #FFFFFF;
+  border: 1px solid var(--border-main);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-elevated);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 50;
+}
+
+.ws-check-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.ws-check-label input[type="checkbox"] {
+  accent-color: var(--primary);
+}
+
+/* --------------------------------------------------------------------------
+   7. Dominant Analyzed Stage (Desktop: 420-460px height, Mobile: ~280px)
+   Light neutral canvas, filling stage completely without dark sidebars
+   -------------------------------------------------------------------------- */
+.ws-stage-container {
+  width: 100%;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+
+.ws-viewport {
+  position: relative;
+  width: 100%;
+  min-height: 420px;
+  height: 440px;
+  max-height: 480px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #F8FAFC;
+  overflow: hidden;
+}
+
+/* Empty Viewport State: Fills light neutral stage */
+.ws-stage-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px 20px;
+  width: 100%;
+  height: 100%;
+  background: #F8FAFC;
+}
+
+.ws-stage-empty-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 1px solid var(--border-light);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+
+.ws-stage-empty-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-main);
+  margin-bottom: 4px;
+}
+
+.ws-stage-empty-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.45;
+  max-width: 460px;
+}
+
+.ws-dropzone-empty {
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.ws-dropzone-empty:hover, .ws-dropzone-empty.is-dragover {
+  background: var(--primary-light);
+}
+
+/* Companion Picture-in-Picture (videoRef always mounted) */
+.ws-pip-dock {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  width: 140px;
+  height: 84px;
+  background: #0F172A;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.3);
+  z-index: 15;
+}
+
+.ws-pip-dock.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+  bottom: 0;
+  right: 0;
+  border: none;
+}
+
+.ws-pip-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ws-pip-tag {
+  position: absolute;
+  bottom: 3px;
+  left: 4px;
+  right: 4px;
+  background: rgba(15, 23, 42, 0.85);
+  color: #FFFFFF;
+  font-size: 9px;
+  font-family: var(--font-mono);
+  padding: 2px 4px;
+  border-radius: 2px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ws-pip-pulse {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--class-hat);
+  flex-shrink: 0;
+}
+
+/* Top-right Viewport Badge */
+.ws-stage-tag-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 12;
+}
+
+.ws-status-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  background: rgba(15, 23, 42, 0.82);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.ws-status-tag.is-ok {
+  color: #4ADE80;
+}
+
+.ws-status-tag.is-busy {
+  color: #F59E0B;
+}
+
+.ws-status-tag.is-idle {
+  color: #94A3B8;
+}
+
+.ws-img-dimmed {
+  opacity: 0.75;
+}
+
+.ws-viewport-overlay-loading {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* --------------------------------------------------------------------------
+   8. Compact Per-Frame Counts Strip Below Canvas
+   -------------------------------------------------------------------------- */
+.ws-counts-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #FFFFFF;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
+}
+
+.ws-counts-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ws-count-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.ws-count-icon {
+  flex-shrink: 0;
+}
+
+.ws-count-label {
+  opacity: 0.85;
+}
+
+.ws-count-number {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 13.5px;
+  min-width: 14px;
+  text-align: right;
+}
+
+/* Hat: Semantic Emerald Green */
+.ws-count-hat {
+  background: var(--class-hat-light);
+  border: 1px solid var(--class-hat-border);
+  color: var(--class-hat-dark);
+}
+
+/* Person / No Hat: Semantic Crimson Red */
+.ws-count-person {
+  background: var(--class-person-light);
+  border: 1px solid var(--class-person-border);
+  color: var(--class-person-dark);
+}
+
+/* Total */
+.ws-count-total {
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-light);
+  color: var(--text-secondary);
+}
+
+/* Filter Buttons */
+.ws-filter-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ws-filter-prefix {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-right: 2px;
+}
+
+.ws-filter-btn {
+  padding: 4px 8px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 0.12s ease;
+  font-family: inherit;
+}
+
+.ws-filter-btn:hover {
+  color: var(--text-main);
+}
+
+.ws-filter-btn.is-active {
+  background: var(--primary-light);
+  color: var(--primary-text);
+  border-color: var(--primary-border);
+  font-weight: 600;
+}
+
+/* Latency & Metadata Dock */
+.ws-latency-dock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ws-latency-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  background: var(--bg-card-subtle);
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-light);
+}
+
+.ws-res-item {
+  font-size: 11.5px;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+}
+
+.ws-timestamp {
+  margin-left: 4px;
+  opacity: 0.75;
+}
+
+/* --------------------------------------------------------------------------
+   9. Academic Caveats & Documentation (Disclosed)
+   -------------------------------------------------------------------------- */
+.ws-academic-disclosure {
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  background: #FFFFFF;
+  overflow: hidden;
+}
+
+.ws-academic-summary {
+  padding: 8px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--bg-card-subtle);
+  cursor: pointer;
+  user-select: none;
+}
+
+.ws-academic-summary:hover {
+  background: var(--bg-card-muted);
+  color: var(--text-main);
+}
+
+.ws-academic-summary::-webkit-details-marker {
+  display: none;
+}
+
+.ws-academic-disclosure[open] > .ws-academic-summary {
+  border-bottom: 1px solid var(--border-light);
+}
+
+.ws-academic-content {
+  padding: 12px 14px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.ws-academic-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+
+@media (max-width: 900px) {
+  .ws-academic-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
+
+.ws-academic-item strong {
+  color: var(--text-main);
+  display: block;
+  margin-bottom: 3px;
+}
+
+.ws-academic-item p {
+  margin: 0;
+}
+
+/* --------------------------------------------------------------------------
+   10. Subtle Purposeful Spinner (No perpetual pulsing idle dots)
+   -------------------------------------------------------------------------- */
+.ws-spinner {
+  animation: ws-spin 0.9s linear infinite;
+}
+
+@keyframes ws-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   11. Responsive Adjustments (320px / 390px / 768px)
+   -------------------------------------------------------------------------- */
+@media (max-width: 768px) {
+  .ws-header-compact {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .ws-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .ws-toolbar-left, .ws-toolbar-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .ws-viewport {
+    min-height: 280px;
+    height: 280px;
+    max-height: 320px;
+  }
+
+  .analyzed-img {
+    max-height: 270px;
+  }
+
+  .ws-counts-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .ws-counts-group {
+    justify-content: space-between;
+  }
+
+  .ws-latency-dock {
+    justify-content: space-between;
+  }
+
+  .ws-pip-dock {
+    width: 110px;
+    height: 66px;
+    bottom: 8px;
+    right: 8px;
+  }
+}
+
+@media (max-width: 480px) {
+  .ws-tab-btn {
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+
+  .ws-count-pill {
+    padding: 4px 6px;
+    font-size: 11.5px;
+  }
+
+  .ws-count-number {
+    font-size: 12.5px;
+  }
+
+  .ws-slider {
+    width: 65px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   12. Accessibility: Focus-Visible & Reduced Motion
+   -------------------------------------------------------------------------- */
+:focus-visible {
+  outline: 2px solid var(--primary) !important;
+  outline-offset: 2px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+

@@ -1,0 +1,221 @@
+/**
+ * dual-camera-verified-fixes.css
+ * Verified QA fixes for dual camera stage, controls, counts, and primary actions.
+ * Loaded last after ui.css, refinement.css, and camera-dual.css.
+ */
+
+/* ==========================================================================
+   1. Live Video Display Guard & Viewport Flex Child Sizing
+   ========================================================================== */
+
+/* Guard JSX inline style display: none when camera is stopped / idle */
+.ws-camera-root .ws-dual-live-video[style*="display: none"],
+.ws-camera-root .ws-dual-live-video[style*="display:none"] {
+  display: none !important;
+}
+
+/* Dual viewport flex containment */
+.ws-camera-root .ws-dual-viewport {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* Active video fills viewport container without reserving black space when idle */
+.ws-camera-root .ws-dual-viewport video,
+.ws-camera-root .ws-dual-live-video {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 100%;
+  object-fit: contain;
+}
+
+/* Idle stage empty state sizing */
+.ws-camera-root .ws-dual-viewport .ws-stage-empty {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+/* ==========================================================================
+   2. Measured Interactive Controls (14px font, 44px touch targets)
+   ========================================================================== */
+
+.ws-camera-root .ws-tab-btn {
+  font-size: 14px;
+  min-height: 44px;
+  padding: 0.5rem 0.875rem;
+  box-sizing: border-box;
+}
+
+.ws-camera-root .ws-pill-option {
+  font-size: 14px;
+  min-height: 44px;
+  padding: 0.5rem 0.875rem;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+}
+
+.ws-camera-root .ws-disclosure-trigger {
+  font-size: 14px;
+  min-height: 44px;
+  padding: 0.5rem 0.875rem;
+  box-sizing: border-box;
+}
+
+/* Refresh / secondary icon button exact 44x44 */
+.ws-camera-root .ws-btn-icon {
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px;
+  min-height: 44px !important;
+  padding: 0 !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+/* Labels, confidence values, and slider control */
+.ws-camera-root .ws-control-label,
+.ws-camera-root .ws-control-label-row,
+.ws-camera-root .ws-conf-val {
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.ws-camera-root .ws-slider {
+  min-height: 24px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* ==========================================================================
+   3. Counts Classes, Stage Titles, and Empty Copy
+   ========================================================================== */
+
+/* Counts bar typography and touch sizing while preserving semantic colors */
+.ws-camera-root .ws-count-pill,
+.ws-camera-root .ws-count-label,
+.ws-camera-root .ws-count-number,
+.ws-camera-root .ws-filter-prefix {
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.ws-camera-root .ws-filter-btn {
+  font-size: 14px;
+  min-height: 44px;
+  padding: 0.5rem 0.875rem;
+  box-sizing: border-box;
+}
+
+/* Wrapping counts bar on narrow viewports without overflow */
+.ws-camera-root .ws-counts-bar,
+.ws-camera-root .ws-count-summary,
+.ws-camera-root .ws-counts-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Stage panel titles: 16px normal case for legible Vietnamese text */
+.ws-camera-root .ws-dual-panel-title {
+  font-size: 16px !important;
+  text-transform: none !important;
+  letter-spacing: normal !important;
+  font-weight: 600 !important;
+}
+
+/* Empty stage copy */
+.ws-camera-root .ws-stage-empty-title {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.ws-camera-root .ws-stage-empty-sub,
+.ws-camera-root .ws-stage-empty-desc {
+  font-size: 14px;
+  line-height: 1.45;
+  max-width: 100%;
+  word-break: break-word;
+  overflow-wrap: break-word;
+  text-align: center;
+}
+
+/* ==========================================================================
+   4. Amber Primary Action (#D97706 with Accessible Text Contrast)
+   ========================================================================== */
+
+.ws-camera-root .ws-btn-primary {
+  background-color: #D97706 !important;
+  color: #281707 !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  min-height: 44px !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+}
+
+.ws-camera-root .ws-btn-primary:hover:not(:disabled) {
+  background-color: #B45309 !important;
+  color: #ffffff !important;
+}
+
+.ws-camera-root .ws-btn-primary:focus-visible {
+  outline: 2px solid #D97706;
+  outline-offset: 2px;
+}
+
+.ws-camera-root .ws-btn-primary:disabled {
+  background-color: #e2e8f0 !important;
+  color: #64748b !important;
+  opacity: 1 !important;
+  cursor: not-allowed !important;
+  border-color: transparent;
+}
+
+/* ==========================================================================
+   5. Responsive Group Wrapping (320px / 390px Mobile Safety)
+   ========================================================================== */
+
+.ws-camera-root .ws-toolbar-left,
+.ws-camera-root .ws-toolbar-right,
+.ws-camera-root .ws-control-unit {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 480px) {
+  .ws-camera-root .ws-toolbar-left,
+  .ws-camera-root .ws-toolbar-right {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .ws-camera-root .ws-control-unit {
+    flex-wrap: wrap;
+  }
+}

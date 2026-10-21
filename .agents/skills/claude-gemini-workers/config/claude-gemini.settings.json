@@ -1,0 +1,23 @@
+{
+  "model": "ag/gemini-3.8-flash-high",
+  "effortLevel": "max",
+  "modelOverrides": {
+    "claude-opus-4-6": "ag/gemini-3.8-flash-high"
+  },
+  "env": {
+    "ANTHROPIC_MODEL": "ag/gemini-3.8-flash-high",
+    "ANTHROPIC_REASONING_MODEL": "ag/gemini-3.8-flash-high",
+    "ANTHROPIC_DEFAULT_FABLE_MODEL": "ag/gemini-3.8-flash-high",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "ag/gemini-3.8-flash-high",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "ag/gemini-3.8-flash-high",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "ag/gemini-3.8-flash-high",
+    "ANTHROPIC_CUSTOM_MODEL_OPTION": "ag/gemini-3.8-flash-high",
+    "ANTHROPIC_CUSTOM_MODEL_OPTION_NAME": "Gemini 3.8 Flash High via 9Router",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL_NAME": "Gemini 3.8 Flash High via 9Router",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL_NAME": "Gemini 3.8 Flash High via 9Router",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL_NAME": "Gemini 3.8 Flash High via 9Router",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "ag/gemini-3.8-flash-high",
+    "CLAUDE_CODE_MAX_CONTEXT_TOKENS": "200000",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"
+  }
+}

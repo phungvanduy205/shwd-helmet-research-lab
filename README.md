@@ -1,0 +1,81 @@
+# SHWD - Nhận diện mũ bảo hộ
+
+Ứng dụng của Phùng Văn Duy và thực nghiệm mô hình của Triệu Tiến Đạt: **YOLOv8n / YOLO11n**, camera, ảnh, video, train/val/test, so sánh và báo cáo. React + TypeScript cho giao diện; Python + FastAPI + PyTorch/Ultralytics cho ML. Không đăng nhập.
+
+## Mở ứng dụng
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\setup.ps1
+powershell -ExecutionPolicy Bypass -File .\start.ps1
+```
+
+Mở `http://127.0.0.1:5173`. Backend ở `127.0.0.1:8000`. Setup cần Internet và tạo môi trường GPU `.venv`; máy không có NVIDIA dùng `setup.ps1 -Cpu`. Nếu đã cài môi trường, chỉ chạy `start.ps1`. Launcher không thay dịch vụ đang chiếm cổng; Ctrl+C dừng dịch vụ do launcher tạo.
+
+Nếu đang huấn luyện trên GPU hoặc GPU phản hồi chậm khi chạy pin, có thể mở ứng dụng bằng `start.ps1 -InferenceDevice cpu`. Giao diện ghi rõ CPU; model/trọng số giữ nguyên. Mặc định `auto` để Ultralytics chọn thiết bị; `-InferenceDevice 0` chọn GPU 0. Khi chạy backend trực tiếp, cấu hình tương ứng là biến môi trường `SHWD_INFERENCE_DEVICE=cpu`. Đây là lựa chọn thiết bị suy luận, không đổi thiết bị huấn luyện hoặc benchmark trong báo cáo.
+
+- **Nhận diện / Camera / Ảnh:** bật camera và cấp quyền, hoặc tải JPEG/PNG/WebP tối đa 5 MB/12 MP. Không thu âm. Backend nhận các frame JPEG; kết quả nằm trên đúng ảnh đã phân tích, bên cạnh live preview.
+- **Nhận diện / Tệp video:** chọn video MP4/WebM, bấm phát hoặc Phân tích video. Video phát tại trình duyệt, tối đa 250 MB; chỉ gửi frame được lấy mẫu, không gửi cả video lên backend. Dừng/đổi nguồn hủy request. Kết quả giữ đúng timestamp của frame, không phủ lên sai frame đang chạy.
+- **Dữ liệu:** thư viện ảnh phân trang kèm nhãn ground truth; đây không phải kết quả model. Phiên bản dữ liệu đang hiển thị có thể khác lượt học bổ sung, xem `docs/reports/RESEARCH_STATUS.md`.
+- **Thực nghiệm:** mở Công cụ → Thực nghiệm. Tự đọc tiến độ thật và kết quả đã đánh giá; có loss curves, confusion matrix, ảnh lỗi và tải báo cáo Word khi hoàn tất. Kết quả JSON nhập thêm được lưu riêng trong trình duyệt.
+- **So sánh:** mặc định bản n; chọn train/val/test. Chưa có số liệu thì hiển thị trống, không thay bằng benchmark COCO hay số giả.
+
+## Huấn luyện toàn bộ phần của Đạt
+
+Dataset giữ nguyên 4.823 train / 1.205 val / 1.514 test. Kiểm tra toàn bộ nhãn, cặp ảnh và dấu vân tay ở `docs/dataset-audit.json`.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\train_models.ps1 -Epochs 100 -Batch 8 -IncludeTest
+```
+
+Đây là quy trình chốt cấu hình và đánh giá cuối: audit → train YOLOv8n → đánh giá train/val/test → phân tích lỗi/tốc độ → đăng ký camera → tương tự YOLO11n → xuất Word/CSV/PNG → kiểm tra nhận diện thật. Chạy lần lượt trên GPU, cùng 640 px, batch 8, AdamW lr0=0.001, seed 42. Tối đa 100 epoch, early stopping patience 25; best.pt chọn bằng validation. Không dùng test để chọn checkpoint hay tinh chỉnh tiếp cấu hình. `-IncludeTest` được giữ để tương thích; quy trình hoàn chỉnh luôn đánh giá tập test đã giữ lại.
+
+Giữ máy hoạt động trong lúc huấn luyện. Tiến độ ở `runs/workflow.json`, `runs/<run>/status.json`; log phiên đang chạy ở `docs/training-yolov8n-full.log` và `docs/full-workflow-final.log`. Không mở thêm một workflow trong lúc lượt hiện tại còn chạy.
+
+Nếu bị gián đoạn, sau khi tiến trình cũ đã dừng, chạy tiếp đúng tiền tố/cấu hình:
+
+```powershell
+.venv\Scripts\python.exe -X utf8 scripts/full_workflow.py --prefix shwd_full_20261019 --epochs 100 --batch 8 --workers 4 --device 0
+```
+
+Script dùng `last.pt` để resume, giữ nguyên các bước đã hoàn tất, dừng khi có lỗi. Muốn thí nghiệm mới dùng tiền tố mới. Không được coi file best.pt của một lượt đang học là kết quả cuối.
+
+## Kết quả và bằng chứng
+
+- `runs/<run>/shwd-run.json`, `args.yaml`: môi trường và cấu hình thực tế; `results.csv/png`: lịch sử học.
+- `metrics-train.json`, `metrics-val.json`, `metrics-test.json`: P/R/mAP/timing và SHA256 checkpoint nguồn.
+- `evaluation_test/`: confusion matrix, PR/F1 curves và đồ thị của evaluator.
+- `error-analysis/`: TP/FP/FN ở confidence 0.35, dự đoán test, ảnh đối chiếu GT/dự đoán có nhiều lỗi nhất; benchmark 10 warmup + 100 lượt batch=1, đồng bộ GPU.
+- `runs/reports/`: bảng CSV, hình so sánh, báo cáo Markdown và `bao-cao-thuc-nghiem.docx`, chỉ tạo khi hai mô hình đã có đủ kết quả.
+- `runs/reports/du-lieu-dien-docx.docx` (kèm `.md`): dữ liệu đối chiếu từng đề mục Chương 2–3 của DOCX gốc, gồm bảng số liệu, ma trận nhầm lẫn dạng số, đường dẫn hình và nội dung gợi ý để sao chép. Mục tốc độ video ghi rõ khi chưa có phép đo đầu-cuối trên video thực.
+- `backend/models/<model>/best.pt` và `best.json`: trọng số SHWD đã đăng ký; backend kiểm tra SHA256, task và nhãn trước khi dùng.
+- `docs/completion-verification.json`: kiểm chứng suy luận thật qua API bằng hai trọng số đã đăng ký, chỉ tạo khi kiểm tra cuối thành công.
+
+Báo cáo Word dùng thư viện Node `docx` có sẵn trong Codex runtime tại máy. Khi chuyển dự án sang máy khác, cài công cụ xuất Word bằng `npm install --prefix scripts/report docx@9.6.1`; phần ứng dụng và huấn luyện vẫn dùng môi trường ở trên. Không sửa DOCX phân công gốc.
+
+Trước khi xuất báo cáo, `generate_report.py` mặc định đo lại benchmark predict của hai model liên tiếp sau khi huấn luyện xong, ghi trạng thái cắm sạc/chạy pin và cập nhật kết quả công bố. Nếu chỉ muốn xuất lại tài liệu từ số liệu hiện có mà không dùng GPU, thêm `--reuse-timings`. Các độ trễ trong `metrics-*.json` vẫn là phép đo của lần đánh giá tương ứng; bảng benchmark trong báo cáo là phép đo predict riêng.
+
+Chi tiết phương pháp và phân công: `docs/phan-viec-trieu-tien-dat.md`.
+
+## Đọc kết quả đúng
+
+`0=hat`: đầu có mũ bảo hộ; `1=person`: đầu không mũ, không phải toàn thân. Số đếm theo frame, không phải người duy nhất. Không có detection không có nghĩa hiện trường an toàn.
+
+mAP@50 và mAP@50–95 là AP trung bình trên lớp; P/R của evaluator và bảng lỗi tại confidence 0.35 có cách chọn điểm vận hành khác nhau. FPS của evaluator là nghịch đảo preprocess+inference+postprocess, không gồm loss/giải mã ảnh/camera/HTTP. Benchmark predict bổ sung tính từ ảnh đã giải mã đến hộp trên CPU; latency API và FPS camera là các phép đo khác.
+
+Dữ liệu mất cân bằng, chỉ một seed mỗi kiến trúc; cần xem riêng từng lớp và ảnh lỗi. Chưa loại trừ toàn bộ ảnh gần trùng hoặc xác nhận trong mọi cảnh công trường. Thử camera thật với mũ bảo hộ, khoảng cách/ánh sáng khác nhau để đánh giá phạm vi sử dụng.
+
+## Kiểm tra kỹ thuật
+
+Repository không chứa dataset, môi trường `.venv`, checkpoint hoặc ảnh camera riêng.
+Các file này vẫn được giữ trên máy huấn luyện. Xem trạng thái dữ liệu, hạn chế
+đánh giá và quy trình làm việc qua GitHub ở `docs/reports/RESEARCH_STATUS.md`.
+GitHub Actions kiểm tra build và hợp đồng API; huấn luyện GPU là tác vụ riêng.
+
+```powershell
+.venv\Scripts\python.exe -X utf8 -m unittest backend.test_app scripts.test_analysis -v
+node frontend/scripts/check-data.cjs
+cd frontend
+npm run build
+```
+
+Các kiểm thử hợp đồng API/giao diện không thay cho kết quả đánh giá SHWD. Chưa có trọng số đã đăng ký thì camera/video vẫn xem được nhưng API không tạo dự đoán thay thế.

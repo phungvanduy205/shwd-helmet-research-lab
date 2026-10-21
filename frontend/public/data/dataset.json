@@ -1,0 +1,46 @@
+{
+  "source": "shwd_yolo_v1.zip",
+  "statistics": [
+    {
+      "split": "train",
+      "images": 4823,
+      "hat_objects": 5840,
+      "person_objects": 70779,
+      "total_objects": 76619,
+      "images_with_hat": 2025,
+      "images_with_person": 3069,
+      "empty_images": 0
+    },
+    {
+      "split": "val",
+      "images": 1205,
+      "hat_objects": 1282,
+      "person_objects": 17967,
+      "total_objects": 19249,
+      "images_with_hat": 506,
+      "images_with_person": 767,
+      "empty_images": 0
+    },
+    {
+      "split": "test",
+      "images": 1514,
+      "hat_objects": 1876,
+      "person_objects": 22538,
+      "total_objects": 24414,
+      "images_with_hat": 661,
+      "images_with_person": 946,
+      "empty_images": 0
+    }
+  ],
+  "mapping": {
+    "0": "hat",
+    "1": "person"
+  },
+  "seed": 42,
+  "splitMode": "official",
+  "notes": [
+    "person labels represent heads without safety helmets, not full bodies",
+    "Near duplicates and camera grouping were not automatically resolved",
+    "No training metrics or model weights are supplied"
+  ]
+}

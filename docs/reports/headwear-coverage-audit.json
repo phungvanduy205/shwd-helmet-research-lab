@@ -1,0 +1,86 @@
+{
+  "dataset": "datasets/shwd_construction_occlusion_v3",
+  "image_counts": {
+    "train": 5125,
+    "val": 1205,
+    "test": 1514
+  },
+  "additional_real_train_images": 75,
+  "additional_real_train_groups": 71,
+  "synthetic_images_by_split": {
+    "train": 227,
+    "test": 11
+  },
+  "challenge_kinds": {
+    "real_construction": 3,
+    "synthetic_construction": 11,
+    "known_user_regression": 1
+  },
+  "challenge_is_new_independent_test": false,
+  "required_real_subtype_coverage": {
+    "worn_construction_hardhat": {
+      "train": null,
+      "val": null,
+      "test": null
+    },
+    "bare_head": {
+      "train": null,
+      "val": null,
+      "test": null
+    },
+    "baseball_cap": {
+      "train": null,
+      "val": null,
+      "test": null
+    },
+    "knit_beanie": {
+      "train": null,
+      "val": null,
+      "test": null
+    },
+    "motorcycle_helmet": {
+      "train": null,
+      "val": null,
+      "test": null
+    },
+    "bicycle_sports_helmet": {
+      "train": null,
+      "val": null,
+      "test": null
+    },
+    "hood_or_cloth": {
+      "train": null,
+      "val": null,
+      "test": null
+    },
+    "book_notebook": {
+      "train": null,
+      "val": null,
+      "test": null
+    },
+    "box_bag_board": {
+      "train": null,
+      "val": null,
+      "test": null
+    },
+    "detached_construction_hardhat": {
+      "train": null,
+      "val": null,
+      "test": null
+    }
+  },
+  "coverage_null_meaning": "Not annotated/audited by headwear subtype; does not mean zero actual images.",
+  "ready_for_claim": false,
+  "blockers": [
+    "Supplemental real images were assigned to train, not group-stratified supplemental val/test.",
+    "No audited object-level motorcycle/baseball-cap/knit-hat coverage in all splits.",
+    "Previously used regression challenge is small, predominantly synthetic and repeatedly evaluated.",
+    "Existing fine-tuned models have seen the supplemental train photos; moving those photos into test does not create an unseen test."
+  ],
+  "active_training_policy": "Current user-authorized historical YOLO11 resume continues on original SHWD. This audit changes no running training input, checkpoint, serving config or weights.",
+  "additional_real_train_breakdown": {
+    "SH17": 70,
+    "construction_occlusion_photos": 5
+  },
+  "challenge_location": "Separate docs/model-quality/occlusion-challenge-v1; these are not additions to the standard val/test directories."
+}

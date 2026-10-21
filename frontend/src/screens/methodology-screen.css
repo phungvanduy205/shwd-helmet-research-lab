@@ -1,0 +1,969 @@
+/**
+ * MethodologyScreen Research Workspace Styles
+ * Palette: Refined warm off-white, graphite, and restrained amber (#D97706).
+ * No blue or purple. Fully scoped under .method-lab.
+ */
+
+.method-lab {
+  --ml-bg: #F7F7F5;
+  --ml-surface: #FFFFFF;
+  --ml-surface-subtle: #FBFBFA;
+  --ml-surface-alt: #F4F4F1;
+  --ml-text-primary: #1C1D1F;
+  --ml-text-secondary: #4A4D55;
+  --ml-text-muted: #6B707B;
+  --ml-border: #E4E5E2;
+  --ml-border-subtle: #EDEDE8;
+  --ml-border-strong: #D1D3CD;
+
+  /* Restrained Amber Accents (#D97706) */
+  --ml-amber: #D97706;
+  --ml-amber-hover: #B45309;
+  --ml-amber-light: #FFFBEB;
+  --ml-amber-tint: #FEF3C7;
+  --ml-amber-border: #FDE68A;
+  --ml-amber-border-strong: #F59E0B;
+  --ml-amber-text: #92400E;
+
+  /* Radii & Shadows */
+  --ml-radius-panel: 20px;
+  --ml-radius-card: 14px;
+  --ml-radius-sm: 8px;
+  --ml-shadow-subtle: 0 1px 3px rgba(28, 29, 31, 0.04);
+  --ml-shadow-panel: 0 4px 16px rgba(28, 29, 31, 0.03), 0 1px 2px rgba(28, 29, 31, 0.02);
+
+  font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: var(--ml-text-primary);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Base resets within scope */
+.method-lab *,
+.method-lab *::before,
+.method-lab *::after {
+  box-sizing: border-box;
+}
+
+/* ==========================================================================
+   Header Section (Refined, no giant marketing hero)
+   ========================================================================== */
+
+.method-lab .method-lab__header {
+  margin-bottom: 24px;
+  text-align: left;
+}
+
+.method-lab .method-lab__header-title {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ml-text-primary);
+  margin: 0 0 6px 0;
+  letter-spacing: -0.02em;
+}
+
+.method-lab .method-lab__header-subtitle {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--ml-text-secondary);
+  margin: 0;
+  max-width: 76ch;
+}
+
+/* ==========================================================================
+   Panels (Generously rounded 16-22px, graphite borders)
+   ========================================================================== */
+
+.method-lab .method-lab__panel {
+  background-color: var(--ml-surface);
+  border: 1px solid var(--ml-border);
+  border-radius: var(--ml-radius-panel);
+  box-shadow: var(--ml-shadow-panel);
+  padding: 24px 28px;
+  margin-bottom: 24px;
+  min-width: 0;
+}
+
+.method-lab .method-lab__panel-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.method-lab .method-lab__panel-title-group {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.method-lab .method-lab__panel-title {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ml-text-primary);
+  margin: 0 0 4px 0;
+  letter-spacing: -0.01em;
+}
+
+.method-lab .method-lab__panel-title--inline {
+  display: inline-block;
+  margin: 0 0 2px 0;
+}
+
+.method-lab .method-lab__panel-subtitle {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--ml-text-muted);
+  margin: 0;
+}
+
+.method-lab .method-lab__panel-subtitle--inline {
+  display: block;
+}
+
+.method-lab .method-lab__status-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ml-text-secondary);
+  background-color: var(--ml-surface-alt);
+  border: 1px solid var(--ml-border-subtle);
+  padding: 4px 10px;
+  border-radius: 9999px;
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   6-Stage Connected Flow
+   Desktop >= 1280: 6 cols | Tablet: 3 cols | Mobile <= 600: 1 col
+   ========================================================================== */
+
+.method-lab .method-lab__flow {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.method-lab .method-lab__flow-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 12px;
+  width: 100%;
+}
+
+.method-lab .method-lab__stage-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  min-height: 88px;
+  padding: 14px 14px 12px;
+  background-color: var(--ml-surface);
+  border: 1px solid var(--ml-border);
+  border-radius: var(--ml-radius-card);
+  cursor: pointer;
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+  position: relative;
+  width: 100%;
+}
+
+.method-lab .method-lab__stage-btn:hover {
+  background-color: var(--ml-surface-subtle);
+  border-color: var(--ml-border-strong);
+  transform: translateY(-1px);
+}
+
+.method-lab .method-lab__stage-btn:focus-visible {
+  outline: 2px solid var(--ml-amber);
+  outline-offset: 2px;
+}
+
+.method-lab .method-lab__stage-btn.is-active {
+  background-color: var(--ml-amber-light);
+  border-color: var(--ml-amber);
+  box-shadow: 0 0 0 1px var(--ml-amber), 0 4px 12px rgba(217, 119, 6, 0.12);
+}
+
+.method-lab .method-lab__stage-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.method-lab .method-lab__stage-num {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ml-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.method-lab .method-lab__stage-btn.is-active .method-lab__stage-num {
+  color: var(--ml-amber);
+}
+
+.method-lab .method-lab__stage-icon {
+  color: var(--ml-text-muted);
+  transition: color 180ms ease;
+}
+
+.method-lab .method-lab__stage-btn.is-active .method-lab__stage-icon {
+  color: var(--ml-amber);
+}
+
+.method-lab .method-lab__stage-name {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ml-text-primary);
+  margin-bottom: 4px;
+  display: block;
+  word-break: break-word;
+}
+
+.method-lab .method-lab__stage-caption {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ml-text-muted);
+  display: block;
+  word-break: break-word;
+}
+
+.method-lab .method-lab__stage-btn.is-active .method-lab__stage-caption {
+  color: var(--ml-amber-text);
+}
+
+/* Detail Explanation Panel */
+.method-lab .method-lab__detail-panel {
+  background-color: var(--ml-surface-subtle);
+  border: 1px solid var(--ml-border);
+  border-left: 4px solid var(--ml-amber);
+  border-radius: var(--ml-radius-card);
+  padding: 20px 24px;
+  transition: opacity 180ms ease;
+  min-width: 0;
+}
+
+.method-lab .method-lab__detail-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.method-lab .method-lab__detail-badge {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ml-amber-text);
+  background-color: var(--ml-amber-tint);
+  border: 1px solid var(--ml-amber-border);
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.method-lab .method-lab__detail-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ml-text-primary);
+  margin: 0;
+}
+
+.method-lab .method-lab__detail-role {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ml-text-secondary);
+  margin: 0 0 12px 0;
+}
+
+/* Native details summary expandable */
+.method-lab .method-lab__detail-expandable {
+  border-top: 1px solid var(--ml-border-subtle);
+  padding-top: 10px;
+}
+
+.method-lab .method-lab__detail-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  user-select: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ml-amber);
+  list-style: none;
+  padding: 4px 0;
+  transition: color 150ms ease;
+}
+
+.method-lab .method-lab__detail-summary::-webkit-details-marker {
+  display: none;
+}
+
+.method-lab .method-lab__detail-summary:hover {
+  color: var(--ml-amber-hover);
+}
+
+.method-lab .method-lab__detail-summary:focus-visible {
+  outline: 2px solid var(--ml-amber);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.method-lab .method-lab__detail-arrow {
+  color: var(--ml-amber);
+  transition: transform 180ms ease;
+  flex-shrink: 0;
+}
+
+.method-lab .method-lab__detail-expandable[open] .method-lab__detail-arrow {
+  transform: rotate(180deg);
+}
+
+.method-lab .method-lab__detail-content {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.method-lab .method-lab__detail-block {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ml-text-secondary);
+}
+
+.method-lab .method-lab__detail-label {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--ml-text-primary);
+  display: block;
+  margin-bottom: 4px;
+}
+
+.method-lab .method-lab__detail-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ml-text-secondary);
+}
+
+.method-lab .method-lab__detail-comparison {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.method-lab .method-lab__detail-col {
+  background-color: var(--ml-surface);
+  border: 1px solid var(--ml-border);
+  border-radius: var(--ml-radius-sm);
+  padding: 10px 12px;
+  min-width: 0;
+}
+
+.method-lab .method-lab__detail-col-header {
+  margin-bottom: 6px;
+}
+
+.method-lab .method-lab__model-chip {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--ml-text-secondary);
+  background-color: var(--ml-surface-alt);
+  padding: 2px 7px;
+  border-radius: 4px;
+}
+
+.method-lab .method-lab__model-chip--amber {
+  color: var(--ml-amber-text);
+  background-color: var(--ml-amber-tint);
+  border: 1px solid var(--ml-amber-border);
+}
+
+.method-lab .method-lab__detail-spec {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ml-text-secondary);
+  margin: 0;
+  word-break: break-word;
+}
+
+.method-lab .method-lab__detail-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ml-text-secondary);
+  background-color: var(--ml-surface);
+  border: 1px dashed var(--ml-border-strong);
+  border-radius: var(--ml-radius-sm);
+  padding: 10px 12px;
+}
+
+.method-lab .method-lab__detail-note-icon {
+  color: var(--ml-amber);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* ==========================================================================
+   Architecture Comparison Table (Semantic HTML table, fits 320px)
+   ========================================================================== */
+
+.method-lab .method-lab__table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--ml-border);
+  border-radius: var(--ml-radius-card);
+  background-color: var(--ml-surface);
+  margin-bottom: 16px;
+}
+
+.method-lab .method-lab__arch-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.method-lab .method-lab__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.method-lab .method-lab__arch-table thead th {
+  background-color: var(--ml-surface-alt);
+  color: var(--ml-text-primary);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--ml-border);
+}
+
+.method-lab .method-lab__th-feature {
+  width: 32%;
+}
+
+.method-lab .method-lab__th-model {
+  width: 34%;
+}
+
+.method-lab .method-lab__arch-table tbody tr {
+  border-bottom: 1px solid var(--ml-border-subtle);
+  transition: background-color 140ms ease;
+}
+
+.method-lab .method-lab__arch-table tbody tr:last-child {
+  border-bottom: none;
+}
+
+.method-lab .method-lab__arch-table tbody tr:hover {
+  background-color: var(--ml-surface-subtle);
+}
+
+.method-lab .method-lab__row-feature {
+  font-weight: 600;
+  color: var(--ml-text-primary);
+  padding: 14px 16px;
+  vertical-align: middle;
+}
+
+.method-lab .method-lab__arch-table td {
+  padding: 14px 16px;
+  color: var(--ml-text-secondary);
+  vertical-align: middle;
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+.method-lab .method-lab__code-tag {
+  display: inline-block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background-color: var(--ml-surface-alt);
+  border: 1px solid var(--ml-border);
+  color: var(--ml-text-primary);
+  margin-right: 4px;
+}
+
+.method-lab .method-lab__code-tag--amber {
+  background-color: var(--ml-amber-tint);
+  border-color: var(--ml-amber-border);
+  color: var(--ml-amber-text);
+}
+
+.method-lab .method-lab__text-subtle {
+  color: var(--ml-text-muted);
+}
+
+/* ==========================================================================
+   Expandable Technical Details (Under Architecture Table)
+   ========================================================================== */
+
+.method-lab .method-lab__expandable {
+  border: 1px solid var(--ml-border);
+  border-radius: var(--ml-radius-card);
+  background-color: var(--ml-surface-subtle);
+  overflow: hidden;
+}
+
+.method-lab .method-lab__expandable-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ml-text-primary);
+  list-style: none;
+  transition: background-color 150ms ease;
+}
+
+.method-lab .method-lab__expandable-summary::-webkit-details-marker {
+  display: none;
+}
+
+.method-lab .method-lab__expandable-summary:hover {
+  background-color: var(--ml-surface-alt);
+}
+
+.method-lab .method-lab__expandable-summary:focus-visible {
+  outline: 2px solid var(--ml-amber);
+  outline-offset: -2px;
+}
+
+.method-lab .method-lab__expandable-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.method-lab .method-lab__inline-icon {
+  color: var(--ml-amber);
+  flex-shrink: 0;
+}
+
+.method-lab .method-lab__expandable-arrow {
+  color: var(--ml-text-muted);
+  transition: transform 200ms ease;
+  flex-shrink: 0;
+}
+
+.method-lab .method-lab__expandable[open] .method-lab__expandable-arrow {
+  transform: rotate(180deg);
+}
+
+.method-lab .method-lab__expandable-content {
+  padding: 0 18px 18px;
+  border-top: 1px solid var(--ml-border-subtle);
+  background-color: var(--ml-surface);
+}
+
+.method-lab .method-lab__term-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.method-lab .method-lab__term-card {
+  padding: 10px 14px;
+  background-color: var(--ml-surface-subtle);
+  border: 1px solid var(--ml-border-subtle);
+  border-radius: var(--ml-radius-sm);
+}
+
+.method-lab .method-lab__term-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ml-text-primary);
+  margin: 0 0 4px 0;
+}
+
+.method-lab .method-lab__term-desc {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ml-text-secondary);
+  margin: 0;
+}
+
+/* ==========================================================================
+   Interactive IoU Section (NO transformed ancestor!)
+   ========================================================================== */
+
+.method-lab .method-lab__iou-section {
+  /* Strictly NO transform or filter here to avoid offset distortion in IoU drag calculations */
+  position: relative;
+}
+
+.method-lab .method-lab__iou-wrapper {
+  /* Clean scoped wrapper with natural stacking context */
+  width: 100%;
+}
+
+/* ==========================================================================
+   Foundational CV Concepts & Official Documentation (Expandable Panel)
+   ========================================================================== */
+
+.method-lab .method-lab__concepts-section {
+  border: 1px solid var(--ml-border);
+  border-radius: var(--ml-radius-panel);
+  background-color: var(--ml-surface);
+  box-shadow: var(--ml-shadow-panel);
+  margin-bottom: 24px;
+  overflow: hidden;
+  padding: 0;
+}
+
+.method-lab .method-lab__concepts-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24px 28px;
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+  background-color: var(--ml-surface);
+  transition: background-color 160ms ease;
+}
+
+.method-lab .method-lab__concepts-summary::-webkit-details-marker {
+  display: none;
+}
+
+.method-lab .method-lab__concepts-summary:hover {
+  background-color: var(--ml-surface-subtle);
+}
+
+.method-lab .method-lab__concepts-summary:focus-visible {
+  outline: 2px solid var(--ml-amber);
+  outline-offset: -2px;
+}
+
+.method-lab .method-lab__concepts-summary-text {
+  flex: 1;
+  text-align: left;
+}
+
+.method-lab .method-lab__concepts-arrow {
+  color: var(--ml-text-muted);
+  transition: transform 200ms ease;
+  flex-shrink: 0;
+  margin-left: 16px;
+}
+
+.method-lab .method-lab__concepts-section[open] .method-lab__concepts-arrow {
+  transform: rotate(180deg);
+}
+
+.method-lab .method-lab__concepts-content {
+  padding: 0 28px 28px;
+  border-top: 1px solid var(--ml-border-subtle);
+}
+
+.method-lab .method-lab__concepts-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-top: 20px;
+  margin-bottom: 18px;
+}
+
+.method-lab .method-lab__concept-card {
+  padding: 16px 18px;
+  background-color: var(--ml-surface-subtle);
+  border: 1px solid var(--ml-border-subtle);
+  border-radius: var(--ml-radius-card);
+}
+
+.method-lab .method-lab__concept-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ml-text-primary);
+  margin: 0 0 6px 0;
+  line-height: 1.35;
+}
+
+.method-lab .method-lab__concept-desc {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ml-text-secondary);
+  margin: 0;
+}
+
+.method-lab .method-lab__text-graphite {
+  color: var(--ml-text-primary);
+}
+
+/* SSD-MobileNet Survey Disclosure */
+.method-lab .method-lab__survey-box {
+  padding: 16px 20px;
+  background-color: var(--ml-surface-alt);
+  border: 1px solid var(--ml-border);
+  border-radius: var(--ml-radius-card);
+  margin-bottom: 20px;
+}
+
+.method-lab .method-lab__survey-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ml-text-secondary);
+  background-color: var(--ml-surface);
+  border: 1px solid var(--ml-border);
+  padding: 2px 7px;
+  border-radius: 4px;
+  margin-bottom: 6px;
+}
+
+.method-lab .method-lab__survey-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ml-text-primary);
+  margin: 0 0 6px 0;
+}
+
+.method-lab .method-lab__survey-desc {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ml-text-secondary);
+  margin: 0;
+}
+
+/* Official Ultralytics References Links */
+.method-lab .method-lab__ref-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.method-lab .method-lab__ref-heading {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ml-text-primary);
+  margin: 0;
+}
+
+.method-lab .method-lab__ref-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.method-lab .method-lab__ref-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background-color: var(--ml-surface);
+  border: 1px solid var(--ml-border);
+  border-radius: var(--ml-radius-sm);
+  text-decoration: none;
+  color: var(--ml-text-primary);
+  transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease;
+}
+
+.method-lab .method-lab__ref-card:hover {
+  border-color: var(--ml-amber);
+  background-color: var(--ml-surface-subtle);
+  transform: translateY(-1px);
+}
+
+.method-lab .method-lab__ref-card:focus-visible {
+  outline: 2px solid var(--ml-amber);
+  outline-offset: 2px;
+}
+
+.method-lab .method-lab__ref-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+}
+
+.method-lab .method-lab__ref-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ml-text-primary);
+}
+
+.method-lab .method-lab__ref-desc {
+  font-size: 11.5px;
+  color: var(--ml-text-muted);
+}
+
+.method-lab .method-lab__ref-icon {
+  color: var(--ml-text-muted);
+  flex-shrink: 0;
+  margin-left: 10px;
+  transition: color 160ms ease;
+}
+
+.method-lab .method-lab__ref-card:hover .method-lab__ref-icon {
+  color: var(--ml-amber);
+}
+
+/* ==========================================================================
+   Responsive Breakpoints & Touch Target Optimization
+   Desktop >= 1280 | Tablet < 1280 | Mobile <= 600 | Narrow <= 390 / 320
+   ========================================================================== */
+
+/* Tablet & Intermediate (< 1280px) */
+@media (max-width: 1279px) {
+  .method-lab .method-lab__flow-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  .method-lab .method-lab__concepts-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .method-lab .method-lab__ref-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Mobile & Small Tablets (<= 768px) */
+@media (max-width: 768px) {
+  .method-lab .method-lab__panel {
+    padding: 20px 18px;
+    border-radius: 16px;
+    margin-bottom: 18px;
+  }
+
+  .method-lab .method-lab__detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .method-lab .method-lab__concepts-summary {
+    padding: 18px 20px;
+  }
+
+  .method-lab .method-lab__concepts-content {
+    padding: 0 20px 20px;
+  }
+
+  .method-lab .method-lab__concepts-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Mobile Portrait (<= 600px: strictly 1 column vertical flow) */
+@media (max-width: 600px) {
+  .method-lab.rs-container {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .method-lab .method-lab__header-title {
+    font-size: 22px;
+  }
+
+  .method-lab .method-lab__header-subtitle {
+    font-size: 13.5px;
+  }
+
+  .method-lab .method-lab__flow-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .method-lab .method-lab__stage-btn {
+    min-height: 60px;
+    padding: 12px 14px;
+  }
+
+  .method-lab .method-lab__detail-comparison {
+    grid-template-columns: 1fr;
+  }
+
+  .method-lab .method-lab__detail-panel {
+    padding: 16px 16px;
+  }
+
+  .method-lab .method-lab__arch-table {
+    font-size: 13px;
+  }
+
+  .method-lab .method-lab__arch-table thead th,
+  .method-lab .method-lab__arch-table td,
+  .method-lab .method-lab__row-feature {
+    padding: 10px 10px;
+  }
+}
+
+/* Narrowest Mobile Screen (<= 360px & 320px support) */
+@media (max-width: 360px) {
+  .method-lab.rs-container {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .method-lab .method-lab__panel {
+    padding: 16px 12px;
+  }
+
+  .method-lab .method-lab__arch-table {
+    font-size: 12px;
+  }
+
+  .method-lab .method-lab__arch-table thead th,
+  .method-lab .method-lab__arch-table td,
+  .method-lab .method-lab__row-feature {
+    padding: 8px 6px;
+  }
+
+  .method-lab .method-lab__code-tag {
+    font-size: 11px;
+    padding: 1px 4px;
+  }
+}
+
+/* ==========================================================================
+   Prefers Reduced Motion Support
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .method-lab *,
+  .method-lab *::before,
+  .method-lab *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

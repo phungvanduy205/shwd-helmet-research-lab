@@ -1,0 +1,364 @@
+/* ==========================================================================
+   Dual-Camera Stage Layout & Scientific Workspace Refinement
+   Scope: .ws-camera-root
+   Palette: Warm #D97706 Amber, Neutral White, Slate (#0F172A / #1E293B / #475569 / #E2E8F0)
+   No blue colorways or decorative clutter.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Typography & Header Refinements
+   -------------------------------------------------------------------------- */
+.ws-camera-root .ws-camera-title,
+.ws-camera-root .ws-page-title,
+.ws-camera-root .ws-header-title,
+.ws-camera-root h1 {
+  font-size: 26px !important;
+  line-height: 1.25 !important;
+  font-weight: 700 !important;
+  color: #0F172A !important;
+  letter-spacing: -0.015em;
+  margin: 0;
+}
+
+/* --------------------------------------------------------------------------
+   2. Toolbar & Control Sizing (44px height, 14px text, 2-row layout)
+   -------------------------------------------------------------------------- */
+.ws-camera-root .ws-toolbar,
+.ws-camera-root .ws-camera-toolbar,
+.ws-camera-root .ws-controls-bar {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px 16px !important;
+  padding: 14px 18px !important;
+  background: #FFFFFF !important;
+  border: 1px solid #E2E8F0 !important;
+  border-radius: 8px !important;
+  position: relative !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+}
+
+/* Control buttons: strict 44px height & 14px font */
+.ws-camera-root button.ws-btn,
+.ws-camera-root button.ws-btn-camera,
+.ws-camera-root button.ws-control-btn,
+.ws-camera-root button.ws-toolbar-btn,
+.ws-camera-root .ws-camera-controls button,
+.ws-camera-root .ws-toolbar-actions button,
+.ws-camera-root .ws-action-btn {
+  height: 44px !important;
+  min-height: 44px !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  padding: 0 18px !important;
+  border-radius: 6px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  cursor: pointer !important;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease !important;
+  box-sizing: border-box !important;
+}
+
+/* Primary camera action (Warm #D97706 accent) */
+.ws-camera-root button.ws-btn-primary,
+.ws-camera-root button.is-primary,
+.ws-camera-root button.ws-btn-start {
+  background: #D97706 !important;
+  border: 1px solid #B45309 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 1px 2px rgba(217, 119, 6, 0.2) !important;
+}
+
+.ws-camera-root button.ws-btn-primary:hover,
+.ws-camera-root button.is-primary:hover,
+.ws-camera-root button.ws-btn-start:hover {
+  background: #B45309 !important;
+  border-color: #92400E !important;
+}
+
+/* Secondary / Stop camera button (Slate neutral / subtle warm border) */
+.ws-camera-root button.ws-btn-secondary,
+.ws-camera-root button.ws-btn-stop,
+.ws-camera-root button.is-secondary {
+  background: #FFFFFF !important;
+  border: 1px solid #CBD5E1 !important;
+  color: #334155 !important;
+}
+
+.ws-camera-root button.ws-btn-secondary:hover,
+.ws-camera-root button.ws-btn-stop:hover,
+.ws-camera-root button.is-secondary:hover {
+  background: #F8FAFC !important;
+  border-color: #94A3B8 !important;
+  color: #0F172A !important;
+}
+
+/* --------------------------------------------------------------------------
+   3. Detection Counts & Metric Badges (14px)
+   -------------------------------------------------------------------------- */
+.ws-camera-root .ws-count,
+.ws-camera-root .ws-count-badge,
+.ws-camera-root .ws-stat-count,
+.ws-camera-root .ws-detection-count,
+.ws-camera-root .ws-badge-count,
+.ws-camera-root .ws-pill-count {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: #0F172A !important;
+  letter-spacing: -0.01em !important;
+}
+
+/* --------------------------------------------------------------------------
+   4. Option Popup / Dropdown (Contained 320px)
+   -------------------------------------------------------------------------- */
+.ws-camera-root .ws-option-popup,
+.ws-camera-root .ws-dropdown-menu,
+.ws-camera-root .ws-settings-popup,
+.ws-camera-root .ws-options-panel,
+.ws-camera-root .ws-popover {
+  width: 320px !important;
+  max-width: 320px !important;
+  box-sizing: border-box !important;
+  background: #FFFFFF !important;
+  border: 1px solid #E2E8F0 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 8px 10px -6px rgba(15, 23, 42, 0.08) !important;
+  z-index: 50 !important;
+}
+
+/* --------------------------------------------------------------------------
+   5. Dual Camera Grid Architecture (Side-by-Side: Live Left, Result Right)
+   -------------------------------------------------------------------------- */
+.ws-camera-root .ws-dual-camera-grid {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  gap: 16px !important;
+  width: 100% !important;
+  align-items: stretch !important;
+  box-sizing: border-box !important;
+}
+
+/* Individual Panel Container */
+.ws-camera-root .ws-dual-panel {
+  display: flex !important;
+  flex-direction: column !important;
+  background: #FFFFFF !important;
+  border: 1px solid #E2E8F0 !important;
+  border-radius: 8px !important;
+  overflow: hidden !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+  min-width: 0 !important;
+}
+
+/* Panel Header */
+.ws-camera-root .ws-dual-panel-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 10px 16px !important;
+  min-height: 44px !important;
+  background: #F8FAFC !important;
+  border-bottom: 1px solid #E2E8F0 !important;
+  box-sizing: border-box !important;
+}
+
+.ws-camera-root .ws-dual-panel-title-group {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+
+.ws-camera-root .ws-dual-panel-title {
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  color: #1E293B !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.05em !important;
+  margin: 0 !important;
+  line-height: 1 !important;
+}
+
+.ws-camera-root .ws-dual-res-badge {
+  font-size: 11px !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+  font-weight: 600 !important;
+  color: #475569 !important;
+  background: #E2E8F0 !important;
+  padding: 2px 7px !important;
+  border-radius: 4px !important;
+  line-height: 1.3 !important;
+}
+
+.ws-camera-root .ws-dual-panel-status {
+  display: flex !important;
+  align-items: center !important;
+}
+
+/* Live & Result Status Tags */
+.ws-camera-root .ws-status-tag {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  padding: 4px 9px !important;
+  border-radius: 4px !important;
+  background: #0F172A !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  line-height: 1 !important;
+}
+
+.ws-camera-root .ws-status-tag.is-live {
+  background: #0F172A !important;
+  color: #FFFFFF !important;
+}
+
+.ws-camera-root .ws-live-dot {
+  width: 7px !important;
+  height: 7px !important;
+  border-radius: 50% !important;
+  background: #EF4444 !important;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.35) !important;
+  flex-shrink: 0 !important;
+}
+
+.ws-camera-root .ws-status-tag.is-ok {
+  color: #22C55E !important;
+}
+
+.ws-camera-root .ws-status-tag.is-busy {
+  color: #F59E0B !important;
+}
+
+.ws-camera-root .ws-status-tag.is-warning {
+  color: #F59E0B !important;
+}
+
+.ws-camera-root .ws-status-tag.is-idle {
+  color: #94A3B8 !important;
+}
+
+.ws-camera-root .ws-spinner {
+  animation: ws-spin 1s linear infinite !important;
+}
+
+@keyframes ws-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   6. Viewport Sizing (400-440px desktop, equal widths)
+   -------------------------------------------------------------------------- */
+.ws-camera-root .ws-viewport.ws-dual-viewport {
+  position: relative !important;
+  width: 100% !important;
+  height: 420px !important;
+  min-height: 400px !important;
+  max-height: 440px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: #0F172A !important;
+  overflow: hidden !important;
+}
+
+/* Live video element inside viewport: full contain, no cropping */
+.ws-camera-root .ws-dual-live-video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  display: block !important;
+  background: #000000 !important;
+}
+
+/* Detection result container */
+.ws-camera-root .ws-dual-viewport .analyzed-frame-box {
+  width: 100% !important;
+  height: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: #000000 !important;
+}
+
+/* Empty State inside dual viewports */
+.ws-camera-root .ws-dual-viewport .ws-stage-empty {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  padding: 24px 20px !important;
+  width: 100% !important;
+  height: 100% !important;
+  background: #F8FAFC !important;
+  box-sizing: border-box !important;
+}
+
+.ws-camera-root .ws-dual-viewport .ws-stage-empty-icon {
+  width: 52px !important;
+  height: 52px !important;
+  border-radius: 50% !important;
+  background: #FFFFFF !important;
+  border: 1px solid #E2E8F0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: #64748B !important;
+  margin-bottom: 12px !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+}
+
+.ws-camera-root .ws-dual-viewport .ws-stage-empty-title {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: #0F172A !important;
+  margin-bottom: 6px !important;
+}
+
+.ws-camera-root .ws-dual-viewport .ws-stage-empty-sub {
+  font-size: 12px !important;
+  color: #64748B !important;
+  line-height: 1.45 !important;
+  max-width: 360px !important;
+}
+
+/* --------------------------------------------------------------------------
+   7. Mobile & Responsive Layout (<=800px stacked, stages 240-280px)
+   -------------------------------------------------------------------------- */
+@media (max-width: 800px) {
+  .ws-camera-root .ws-dual-camera-grid {
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+  }
+
+  .ws-camera-root .ws-viewport.ws-dual-viewport {
+    height: 260px !important;
+    min-height: 240px !important;
+    max-height: 280px !important;
+  }
+
+  .ws-camera-root .ws-toolbar,
+  .ws-camera-root .ws-camera-toolbar,
+  .ws-camera-root .ws-controls-bar {
+    padding: 12px !important;
+    gap: 10px !important;
+  }
+
+  .ws-camera-root .ws-camera-title,
+  .ws-camera-root .ws-page-title,
+  .ws-camera-root .ws-header-title,
+  .ws-camera-root h1 {
+    font-size: 22px !important;
+  }
+}

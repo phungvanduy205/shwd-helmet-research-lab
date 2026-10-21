@@ -1,0 +1,1218 @@
+/**
+ * SampleViewerModal - Candidate Stylesheet
+ * Scoped svm-* design tokens and light warm neutral research UI.
+ * Theme: Warm light neutral panel, Amber (#d97706 / #f59e0b) + Warm Grey (#62655c).
+ * Buttons min 44x44px, accessible focus indicators, reduced motion handling.
+ */
+
+/* ==========================================================================
+   CSS Custom Properties & Design Tokens
+   ========================================================================== */
+.svm-overlay {
+  --svm-font-sans: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --svm-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+
+  /* Amber Palette (Dataset class 0 - hat / Có mũ) */
+  --svm-amber-50: #fffbeb;
+  --svm-amber-100: #fef3c7;
+  --svm-amber-200: #fde68a;
+  --svm-amber-400: #fbbf24;
+  --svm-amber-500: #f59e0b;
+  --svm-amber-600: #d97706;
+  --svm-amber-700: #b45309;
+
+  /* Warm Grey Palette (Dataset class 1 - person / Không mũ) - No purple or blue tinges */
+  --svm-grey-50: #f7f6f5;
+  --svm-grey-100: #eceae8;
+  --svm-grey-200: #dedbd7;
+  --svm-grey-300: #c6c2bc;
+  --svm-grey-400: #8c8981;
+  --svm-grey-500: #62655c;
+  --svm-grey-600: #51544c;
+  --svm-grey-700: #42443d;
+
+  /* Light Warm Neutral Surfaces */
+  --svm-backdrop: rgba(28, 25, 23, 0.65);
+  --svm-surface-dialog: #faf8f5;
+  --svm-surface-header: #ffffff;
+  --svm-surface-sidebar: #f7f5f0;
+  --svm-surface-card: #ffffff;
+  --svm-surface-hover: #f3efe8;
+  --svm-surface-active: #ece7de;
+  --svm-stage-bg: #121110; /* Only image stage remains dark */
+
+  /* Borders */
+  --svm-border-subtle: #eae6df;
+  --svm-border-main: #ded9cf;
+  --svm-border-strong: #bcb6a9;
+  --svm-border-focus: #d97706;
+
+  /* Typography Colors (Dark Warm Text on Light Surfaces) */
+  --svm-text-primary: #1c1917;
+  --svm-text-secondary: #44403c;
+  --svm-text-muted: #62655c;
+  --svm-text-faint: #78716c;
+
+  /* Class 0 Tokens (Có mũ) */
+  --svm-class0-color: #d97706;
+  --svm-class0-border: #f59e0b;
+  --svm-class0-bg: #fffbeb;
+  --svm-class0-badge-bg: #92400e;
+  --svm-class0-badge-text: #ffffff;
+
+  /* Class 1 Tokens (Không mũ) */
+  --svm-class1-color: #62655c;
+  --svm-class1-border: #62655c;
+  --svm-class1-bg: #f5f5f4;
+  --svm-class1-badge-bg: #62655c;
+  --svm-class1-badge-text: #ffffff;
+
+  /* Spacing Scale */
+  --svm-space-1: 4px;
+  --svm-space-2: 8px;
+  --svm-space-3: 12px;
+  --svm-space-4: 16px;
+  --svm-space-5: 20px;
+  --svm-space-6: 24px;
+
+  /* Radii: Panel 24px, Controls 12px */
+  --svm-radius-panel: 24px;
+  --svm-radius-control: 12px;
+  --svm-radius-sm: 6px;
+  --svm-radius-pill: 9999px;
+
+  /* Shadows */
+  --svm-shadow-dialog: 0 20px 48px -8px rgba(28, 25, 23, 0.28), 0 0 0 1px rgba(28, 25, 23, 0.08);
+  --svm-shadow-float: 0 6px 20px rgba(0, 0, 0, 0.22);
+  --svm-shadow-control: 0 1px 2px rgba(28, 25, 23, 0.06);
+
+  /* Transitions */
+  --svm-duration-fast: 150ms;
+  --svm-duration-enter: 180ms;
+  --svm-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ==========================================================================
+   Overlay & Base Dialog
+   ========================================================================== */
+.svm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--svm-backdrop);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  padding: var(--svm-space-4);
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-sizing: border-box;
+  animation: svm-overlay-fade var(--svm-duration-enter) var(--svm-ease-out) forwards;
+}
+
+@keyframes svm-overlay-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.svm-dialog {
+  background-color: var(--svm-surface-dialog);
+  color: var(--svm-text-primary);
+  border-radius: var(--svm-radius-panel);
+  border: 1px solid var(--svm-border-main);
+  box-shadow: var(--svm-shadow-dialog);
+  width: 100%;
+  max-width: 1320px;
+  height: 94vh;
+  max-height: 94vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  outline: none;
+  font-family: var(--svm-font-sans);
+  box-sizing: border-box;
+  animation: svm-dialog-enter var(--svm-duration-enter) var(--svm-ease-out) forwards;
+}
+
+@keyframes svm-dialog-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.98) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* ==========================================================================
+   Header Component (Light Warm Neutral Research UI)
+   ========================================================================== */
+.svm-header {
+  padding: var(--svm-space-3) var(--svm-space-4);
+  border-bottom: 1px solid var(--svm-border-subtle);
+  background: var(--svm-surface-header);
+  display: flex;
+  flex-direction: column;
+  gap: var(--svm-space-2);
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.svm-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--svm-space-3);
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.svm-title-group {
+  display: flex;
+  align-items: center;
+  gap: var(--svm-space-2);
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+.svm-split-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--svm-radius-pill);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  line-height: 1.2;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+}
+
+/* Amber for train, warm grey for val/test - NO purple or blue tinges */
+.svm-split-train {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #fde68a;
+}
+
+.svm-split-val {
+  background: #f5f5f4;
+  color: #44403c;
+  border-color: #d6d3d1;
+}
+
+.svm-split-test {
+  background: #eceae6;
+  color: #292524;
+  border-color: #cfcbc3;
+}
+
+.svm-split-default {
+  background: #f5f5f4;
+  color: #44403c;
+  border-color: #e7e5e4;
+}
+
+/* Modal Title: Ensure readability even if host has global h2 !important */
+.svm-overlay .svm-modal-title,
+.svm-header h2.svm-modal-title,
+.svm-modal-title {
+  color: #1c1917 !important;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  font-family: var(--svm-font-mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.svm-counter-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  background: #f5f3ee;
+  border: 1px solid var(--svm-border-subtle);
+  border-radius: var(--svm-radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--svm-text-secondary);
+  font-family: var(--svm-font-mono);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.svm-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--svm-space-2);
+  flex-shrink: 0;
+}
+
+.svm-nav-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ==========================================================================
+   Buttons & Interactive Elements (All Enabled Buttons >= 44x44px)
+   ========================================================================== */
+.svm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: var(--svm-radius-control);
+  font-family: var(--svm-font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 0 var(--svm-space-3);
+  box-sizing: border-box;
+  cursor: pointer;
+  border: 1px solid transparent;
+  text-decoration: none;
+  user-select: none;
+  white-space: nowrap;
+  transition: background-color var(--svm-duration-fast) ease,
+              border-color var(--svm-duration-fast) ease,
+              color var(--svm-duration-fast) ease,
+              transform var(--svm-duration-fast) ease;
+}
+
+.svm-btn:focus-visible {
+  outline: 2px solid var(--svm-border-focus);
+  outline-offset: 2px;
+}
+
+.svm-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* Navigation button */
+.svm-btn-nav {
+  background: #ffffff;
+  border-color: var(--svm-border-main);
+  color: var(--svm-text-primary);
+  box-shadow: var(--svm-shadow-control);
+}
+
+.svm-btn-nav:hover:not(:disabled) {
+  background: var(--svm-surface-hover);
+  border-color: var(--svm-border-strong);
+  color: #1c1917;
+}
+
+.svm-btn-nav:active:not(:disabled) {
+  background: var(--svm-surface-active);
+  transform: translateY(1px);
+}
+
+.svm-nav-label {
+  font-size: 14px;
+  line-height: 1;
+}
+
+/* Close button (>= 44x44px) */
+.svm-btn-close {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: var(--svm-radius-control);
+  background: #ffffff;
+  border: 1px solid var(--svm-border-main);
+  color: var(--svm-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--svm-duration-fast) ease,
+              color var(--svm-duration-fast) ease,
+              border-color var(--svm-duration-fast) ease,
+              transform var(--svm-duration-fast) ease;
+}
+
+.svm-btn-close:hover {
+  background: var(--svm-surface-hover);
+  color: #1c1917;
+  border-color: var(--svm-border-strong);
+}
+
+.svm-btn-close:focus-visible {
+  outline: 2px solid var(--svm-border-focus);
+  outline-offset: 2px;
+}
+
+.svm-btn-close:active {
+  background: var(--svm-surface-active);
+  transform: scale(0.96);
+}
+
+/* ==========================================================================
+   Main Body: Grid on Desktop (minmax 1fr, 320px)
+   ========================================================================== */
+.svm-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* ==========================================================================
+   Stage Container & Scrollable Viewport (Left Column)
+   ========================================================================== */
+.svm-stage-container {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--svm-stage-bg);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.svm-stage-viewport {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: var(--svm-space-4);
+  -webkit-overflow-scrolling: touch;
+  outline: none;
+}
+
+.svm-stage-viewport:focus-visible {
+  outline: 2px solid var(--svm-border-focus);
+  outline-offset: -2px;
+}
+
+/* Default zoom 100%: centered */
+.svm-stage-viewport.is-default-zoom {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Zoomed (>1): align top-left for positive scroll reachability on both axes */
+.svm-stage-viewport.is-zoomed {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+/* Shared image/canvas/SVG rectangle - NO width/height animation on canvas */
+.svm-canvas {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65);
+  border-radius: 4px;
+  overflow: hidden;
+  background-color: #0c0a09;
+  box-sizing: border-box;
+}
+
+.svm-stage-viewport.is-default-zoom .svm-canvas {
+  margin: auto;
+}
+
+.svm-stage-viewport.is-zoomed .svm-canvas {
+  margin: 0;
+}
+
+.svm-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.svm-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+/* SVG Box Geometry & Interactive Rects */
+.svm-box-group {
+  cursor: pointer;
+}
+
+.svm-box-rect {
+  pointer-events: all;
+  transition: fill var(--svm-duration-fast) ease, stroke var(--svm-duration-fast) ease;
+}
+
+.svm-box-label-group {
+  pointer-events: none;
+  user-select: none;
+}
+
+/* ==========================================================================
+   Dedicated Zoom Toolbar Sibling (Outside Scrollable Viewport)
+   ========================================================================== */
+.svm-zoom-toolbar {
+  position: static;
+  flex-shrink: 0;
+  width: 100%;
+  background: #ffffff;
+  border-top: 1px solid var(--svm-border-subtle);
+  padding: 6px var(--svm-space-4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  pointer-events: auto;
+}
+
+.svm-btn-zoom {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--svm-radius-sm);
+  color: var(--svm-text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color var(--svm-duration-fast) ease,
+              border-color var(--svm-duration-fast) ease,
+              transform var(--svm-duration-fast) ease;
+}
+
+.svm-btn-zoom:hover:not(:disabled) {
+  background: var(--svm-surface-hover);
+  border-color: var(--svm-border-subtle);
+  color: #1c1917;
+}
+
+.svm-btn-zoom:active:not(:disabled) {
+  background: var(--svm-surface-active);
+  transform: scale(0.95);
+}
+
+.svm-btn-zoom:focus-visible {
+  outline: 2px solid var(--svm-border-focus);
+  outline-offset: 1px;
+}
+
+.svm-btn-zoom:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.svm-zoom-text {
+  font-size: 13px;
+  font-family: var(--svm-font-mono);
+  font-weight: 700;
+  min-width: 48px;
+  text-align: center;
+  color: #92400e;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   Stage Loading & Error Fallbacks (Plain Vietnamese, No Raw URLs)
+   ========================================================================== */
+.svm-stage-message {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: var(--svm-space-6);
+  text-align: center;
+  color: #e7e5e4;
+  max-width: 380px;
+  box-sizing: border-box;
+}
+
+.svm-error-icon {
+  color: #f59e0b;
+}
+
+.svm-message-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.svm-message-desc {
+  font-size: 14px;
+  color: #d6d3d1;
+  line-height: 1.5;
+}
+
+.svm-btn-retry {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 16px;
+  background: #ffffff;
+  color: #1c1917;
+  border: 1px solid var(--svm-border-main);
+  border-radius: var(--svm-radius-control);
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  margin-top: 6px;
+}
+
+.svm-btn-retry:hover {
+  background: var(--svm-surface-hover);
+}
+
+.svm-btn-retry:active {
+  background: var(--svm-surface-active);
+  transform: translateY(1px);
+}
+
+.svm-btn-retry:focus-visible {
+  outline: 2px solid var(--svm-border-focus);
+  outline-offset: 2px;
+}
+
+.svm-spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid rgba(217, 119, 6, 0.2);
+  border-top-color: var(--svm-amber-500);
+  border-radius: 50%;
+  animation: svm-spin 0.75s linear infinite;
+}
+
+@keyframes svm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ==========================================================================
+   Sidebar: Inspection & Metadata (Right Column - Light Warm Neutral)
+   ========================================================================== */
+.svm-sidebar {
+  width: 320px;
+  border-left: 1px solid var(--svm-border-subtle);
+  background-color: var(--svm-surface-sidebar);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: var(--svm-space-4);
+  gap: var(--svm-space-4);
+  box-sizing: border-box;
+  -webkit-overflow-scrolling: touch;
+}
+
+.svm-sidebar-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--svm-space-2);
+}
+
+.svm-section-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--svm-text-primary);
+  line-height: 1.35;
+}
+
+/* Ground Truth Explanation Callout */
+.svm-callout {
+  padding: 12px;
+  background-color: #fffbeb;
+  border: 1px solid #fde68a;
+  border-left: 3px solid #d97706;
+  border-radius: var(--svm-radius-control);
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  box-sizing: border-box;
+}
+
+.svm-callout-icon {
+  flex-shrink: 0;
+  color: #d97706;
+  margin-top: 2px;
+}
+
+.svm-callout-content {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #44403c;
+}
+
+.svm-callout-title {
+  font-weight: 700;
+  color: #78350f;
+  margin-bottom: 2px;
+  font-size: 14px;
+}
+
+.svm-callout-text {
+  margin: 0;
+  color: #44403c;
+  font-size: 14px;
+}
+
+.svm-callout-text strong {
+  color: #92400e;
+  font-weight: 700;
+}
+
+/* Layer Visibility Toggles (Min 44px Touch Targets) */
+.svm-layer-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--svm-space-2);
+}
+
+.svm-toggle-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--svm-radius-control);
+  border: 1px solid var(--svm-border-main);
+  background: #ffffff;
+  cursor: pointer;
+  text-align: left;
+  box-sizing: border-box;
+  font-family: var(--svm-font-sans);
+  color: var(--svm-text-primary);
+  transition: background-color var(--svm-duration-fast) ease,
+              border-color var(--svm-duration-fast) ease,
+              transform var(--svm-duration-fast) ease;
+}
+
+.svm-toggle-btn:focus-visible {
+  outline: 2px solid var(--svm-border-focus);
+  outline-offset: 2px;
+}
+
+.svm-toggle-btn:hover {
+  background: var(--svm-surface-hover);
+  border-color: var(--svm-border-strong);
+}
+
+.svm-toggle-btn:active {
+  transform: scale(0.99);
+}
+
+.svm-toggle-btn.is-active-class0 {
+  background: #fffbeb;
+  border-color: #d97706;
+}
+
+.svm-toggle-btn.is-active-class1 {
+  background: #f5f5f4;
+  border-color: #62655c;
+}
+
+.svm-toggle-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.svm-toggle-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.svm-toggle-name {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--svm-text-primary);
+}
+
+.svm-toggle-sub {
+  font-size: 12px;
+  color: var(--svm-text-muted);
+}
+
+.svm-toggle-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--svm-radius-pill);
+  font-size: 12px;
+  font-weight: 700;
+  font-family: var(--svm-font-mono);
+  flex-shrink: 0;
+}
+
+.svm-toggle-badge-0 {
+  background: var(--svm-class0-badge-bg);
+  color: var(--svm-class0-badge-text);
+}
+
+.svm-toggle-badge-1 {
+  background: var(--svm-class1-badge-bg);
+  color: var(--svm-class1-badge-text);
+}
+
+/* Checkbox Row (Min 44px Target) */
+.svm-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 4px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 14px;
+  color: var(--svm-text-secondary);
+  box-sizing: border-box;
+}
+
+.svm-checkbox-input {
+  width: 18px;
+  height: 18px;
+  accent-color: #d97706;
+  cursor: pointer;
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.svm-checkbox-input:focus-visible {
+  outline: 2px solid var(--svm-border-focus);
+  outline-offset: 2px;
+}
+
+/* Metadata Specs List */
+.svm-specs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: #ffffff;
+  border: 1px solid var(--svm-border-subtle);
+  border-radius: var(--svm-radius-control);
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+.svm-spec-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--svm-space-2);
+}
+
+.svm-spec-label {
+  color: var(--svm-text-muted);
+  font-size: 14px;
+}
+
+.svm-spec-value {
+  font-weight: 600;
+  color: var(--svm-text-primary);
+  font-size: 14px;
+  text-align: right;
+  word-break: break-all;
+}
+
+.svm-spec-mono {
+  font-family: var(--svm-font-mono);
+}
+
+/* Details Disclosure for Normalized Coordinates */
+.svm-coords-disclosure {
+  border: 1px solid var(--svm-border-subtle);
+  border-radius: var(--svm-radius-control);
+  background: #ffffff;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.svm-coords-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 12px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--svm-text-primary);
+  list-style: none;
+  background: #ffffff;
+  transition: background-color var(--svm-duration-fast) ease;
+}
+
+.svm-coords-summary::-webkit-details-marker {
+  display: none;
+}
+
+.svm-coords-summary:hover {
+  background: var(--svm-surface-hover);
+}
+
+.svm-coords-summary:focus-visible {
+  outline: 2px solid var(--svm-border-focus);
+  outline-offset: -2px;
+}
+
+.svm-coords-summary-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.svm-coords-count {
+  font-size: 12px;
+  font-family: var(--svm-font-mono);
+  padding: 2px 6px;
+  background: #f5f3ee;
+  border: 1px solid var(--svm-border-subtle);
+  border-radius: var(--svm-radius-pill);
+  color: var(--svm-text-secondary);
+}
+
+.svm-coords-list {
+  max-height: 220px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  background: var(--svm-surface-sidebar);
+  border-top: 1px solid var(--svm-border-subtle);
+  box-sizing: border-box;
+}
+
+.svm-coords-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  border-radius: var(--svm-radius-sm);
+  background: #ffffff;
+  border: 1px solid var(--svm-border-subtle);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color var(--svm-duration-fast) ease,
+              border-color var(--svm-duration-fast) ease;
+}
+
+.svm-coords-item:hover,
+.svm-coords-item.is-hovered {
+  background: #fffbeb;
+  border-color: #d97706;
+}
+
+.svm-coords-tag-0 {
+  font-weight: 700;
+  color: #92400e;
+}
+
+.svm-coords-tag-1 {
+  font-weight: 700;
+  color: #62655c;
+}
+
+.svm-coords-mono {
+  font-family: var(--svm-font-mono);
+  color: var(--svm-text-muted);
+}
+
+/* ==========================================================================
+   Responsive Adaptations
+   - Mobile: 320px - 480px (image & close button visible, metadata scrollable below)
+   - Tablet: 481px - 860px (stacked layout, internal scroll)
+   - Landscape: Height <= 440px / 360px (header and zoom toolbar remain available)
+   - No horizontal dialog overflow
+   ========================================================================== */
+
+@media (max-width: 860px) {
+  .svm-overlay {
+    padding: 0;
+  }
+
+  .svm-dialog {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: none;
+    overflow-x: hidden;
+  }
+
+  .svm-body {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
+    flex: 1;
+  }
+
+  .svm-stage-container {
+    flex: 0 0 auto;
+    height: clamp(320px, 52dvh, 480px);
+    min-height: 320px;
+    max-height: none;
+    border-bottom: 1px solid var(--svm-border-main);
+  }
+
+  .svm-sidebar {
+    width: 100%;
+    border-left: none;
+    overflow-y: visible;
+    flex: 0 0 auto;
+    padding: var(--svm-space-4);
+  }
+}
+
+@media (max-width: 480px) {
+  .svm-dialog {
+    width: 100vw;
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+
+  .svm-header {
+    padding: 8px 10px;
+    height: auto;
+    gap: 6px;
+  }
+
+  .svm-header-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .svm-title-group {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .svm-split-badge {
+    padding: 2px 6px;
+    font-size: 11px;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .svm-counter-pill {
+    padding: 2px 6px;
+    font-size: 11px;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .svm-modal-title {
+    font-size: 13px;
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .svm-header-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    gap: 8px;
+  }
+
+  .svm-nav-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+  }
+
+  .svm-btn-nav {
+    flex: 1;
+    min-height: 44px;
+    min-width: 44px;
+    height: 44px;
+    padding: 0 8px;
+  }
+
+  .svm-nav-label {
+    display: inline;
+    font-size: 13px;
+  }
+
+  .svm-btn-close {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    flex-shrink: 0;
+  }
+
+  .svm-stage-container {
+    flex: 0 0 auto;
+    height: clamp(320px, 52dvh, 480px);
+    min-height: 320px;
+    max-height: none;
+  }
+
+  .svm-stage-viewport {
+    padding: 8px;
+  }
+
+  .svm-zoom-toolbar {
+    padding: 4px 8px;
+    gap: 4px;
+  }
+
+  /* Mobile zoom buttons remain >= 44x44px */
+  .svm-btn-zoom {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .svm-sidebar {
+    padding: 12px;
+    gap: 12px;
+  }
+}
+
+/* Landscape Mobile (Height <= 440px / 360px): Header & Toolbar remain available */
+@media (max-height: 440px) and (orientation: landscape) {
+  .svm-overlay {
+    padding: 0;
+  }
+
+  .svm-dialog {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: none;
+    overflow-x: hidden;
+  }
+
+  .svm-header {
+    padding: 4px 10px;
+    height: auto;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+
+  .svm-header-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .svm-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 280px;
+    height: calc(100dvh - 48px);
+    flex: 1;
+    overflow: hidden;
+  }
+
+  .svm-stage-container {
+    flex: 1 1 0%;
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+    border-bottom: none;
+    border-right: 1px solid var(--svm-border-main);
+  }
+
+  .svm-sidebar {
+    width: 280px;
+    overflow-y: auto;
+    padding: 10px;
+    gap: 10px;
+  }
+
+  .svm-zoom-toolbar {
+    padding: 2px 8px;
+  }
+}
+
+/* ==========================================================================
+   Reduced Motion: Animations disabled, spinner stopped
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .svm-overlay,
+  .svm-dialog,
+  .svm-canvas,
+  .svm-btn,
+  .svm-btn-close,
+  .svm-btn-zoom,
+  .svm-btn-retry,
+  .svm-toggle-btn,
+  .svm-coords-item,
+  .svm-coords-summary {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .svm-spinner {
+    animation: none !important;
+  }
+}
+
