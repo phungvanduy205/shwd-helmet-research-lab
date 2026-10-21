@@ -102,6 +102,24 @@ Các file này vẫn được giữ trên máy huấn luyện. Xem trạng thái
 đánh giá và quy trình làm việc qua GitHub ở `docs/reports/RESEARCH_STATUS.md`.
 GitHub Actions kiểm tra build và hợp đồng API; huấn luyện GPU là tác vụ riêng.
 
+### Theo dõi thay đổi chỉ số
+
+Lịch sử epoch so với epoch liền trước trong cùng lượt chạy. So sánh các đợt
+huấn luyện dùng mốc trước/sau được chọn rõ ràng; số epoch bổ sung không biểu thị
+thứ tự thời gian. Xanh lá là cải thiện, đỏ là giảm chất lượng, xám là không đổi
+hoặc thiếu mốc so sánh. Màu luôn đi kèm dấu chênh lệch và nhãn mô tả.
+
+P/R/F1/mAP/FPS càng cao càng tốt; loss, độ trễ, tỷ lệ nhầm chéo và chênh lệch
+Val–Test càng thấp càng tốt. Chênh lệch các tỷ lệ được ghi bằng điểm phần trăm:
+90% lên 91% là +1 điểm %, không phải +1% tương đối. Thay đổi tốt hơn vẫn có thể
+chưa đạt mục tiêu. Không suy ra mô hình tốt hơn toàn diện từ một chỉ số.
+
+F1 và tổng loss được tính từ số đã có trong CSV; thiếu thành phần thì giữ trống.
+Thời gian mỗi epoch chỉ tính khi đồng hồ tích lũy liên tục; sau resume có thể
+thiếu tại mốc đồng hồ đặt lại. Chênh loss Val–Train chỉ là phép trừ, không tự
+chứng minh overfitting. P/R từng lớp theo epoch cần được ghi trong lúc validation;
+không lấy kết quả cuối hoặc chỉ số tổng hợp điền ngược cho lịch sử chưa đo.
+
 ```powershell
 .venv\Scripts\python.exe -X utf8 -m unittest backend.test_app scripts.test_analysis -v
 node frontend/scripts/check-data.cjs

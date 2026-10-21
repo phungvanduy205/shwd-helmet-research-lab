@@ -1,3 +1,4 @@
+import React, { useMemo, useState } from 'react';
 import {
   Activity,
   AlertCircle,
@@ -8,13 +9,14 @@ import {
   Scale,
   UserX,
 } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
 import { EmptyState } from '../components/EmptyState';
 import { TrainingCurves } from '../components/TrainingCurves';
 import { EvaluationTargets } from '../components/EvaluationTargets';
+import { MetricDelta } from '../components/MetricDelta';
 import { SplitType } from '../types/dataset';
 import { ImportedRun, ModelVariant } from '../types/experiments';
 import { exportComparisonToCsv } from '../utils/export';
+import { calculateF1, canCompareSpeed } from '../utils/metricDelta';
 
 interface ComparisonScreenProps {
   importedRuns: ImportedRun[];
@@ -59,12 +61,21 @@ export const ComparisonScreen: React.FC<ComparisonScreenProps> = ({
     return availableYolo11Runs[availableYolo11Runs.length - 1];
   }, [availableYolo11Runs, selectedYolo11Id]);
 
+  const y8F1 = useMemo(
+    () => calculateF1(activeYolo8?.metrics.precision, activeYolo8?.metrics.recall),
+    [activeYolo8]
+  );
+  const y11F1 = useMemo(
+    () => calculateF1(activeYolo11?.metrics.precision, activeYolo11?.metrics.recall),
+    [activeYolo11]
+  );
+
   const handleExportCsv = () => {
     exportComparisonToCsv(activeYolo8, activeYolo11, selectedSplit, selectedVariant);
   };
 
   const renderMetric = (val: number | null | undefined, isPercent: boolean = true) => {
-    if (val === null || val === undefined) {
+    if (val === null || val === undefined || isNaN(val)) {
       return <span className="mono em-dash" style={{ color: 'var(--text-faint)' }}>&mdash;</span>;
     }
     return (
@@ -84,6 +95,8 @@ export const ComparisonScreen: React.FC<ComparisonScreenProps> = ({
         (key) => activeYolo8[key as keyof ImportedRun] !== activeYolo11[key as keyof ImportedRun]
       )
   );
+
+  const canSpeedCompare = !hasMismatch && canCompareSpeed(activeYolo8, activeYolo11);
 
   return (
     <div className="rs-container">
@@ -306,19 +319,37 @@ export const ComparisonScreen: React.FC<ComparisonScreenProps> = ({
           <span className="badge">Đơn vị chuẩn hóa</span>
         </div>
 
+        {/* Legend bar explaining delta reference and signs */}
+        <div className="cmp-legend-bar" role="note" aria-label="Chú thích mốc đối chuẩn và dấu chênh lệch">
+          <span className="cmp-legend-item">
+            <strong>Mốc đối chuẩn:</strong> Chênh lệch = YOLO11 &minus; YOLOv8. Dấu (+) thể hiện YOLO11 cao hơn, (&minus;) thể hiện YOLO11 thấp hơn.
+          </span>
+          <span className="cmp-legend-item">
+            <span className="md-badge md-better" style={{ padding: '1px 6px', fontSize: 10.5 }}>Tốt hơn</span>
+            <span className="md-badge md-worse" style={{ padding: '1px 6px', fontSize: 10.5 }}>Kém hơn</span>
+            <span className="md-badge md-neutral" style={{ padding: '1px 6px', fontSize: 10.5 }}>→ Không đổi</span>
+          </span>
+          <span className="cmp-legend-item" style={{ color: 'var(--text-muted)' }}>
+            * Tốc độ (FPS, ms) chỉ so sánh khi cùng phần cứng &amp; phương thức đo.
+          </span>
+        </div>
+
         <div className="data-table-container">
           <table className="data-table">
             <thead>
               <tr>
-                <th style={{ width: '28%' }}>Chỉ số đo lường</th>
-                <th style={{ width: '18%' }}>Đơn vị / Điều kiện</th>
-                <th style={{ width: '27%', backgroundColor: 'rgba(217, 119, 6, 0.05)', color: 'var(--accent-primary)' }}>
+                <th style={{ width: '24%' }}>Chỉ số đo lường</th>
+                <th style={{ width: '16%' }}>Đơn vị / Điều kiện</th>
+                <th style={{ width: '20%', backgroundColor: 'rgba(217, 119, 6, 0.05)', color: 'var(--accent-primary)' }}>
                   YOLOv8-{selectedVariant}
                   {activeYolo8 && <span style={{ display: 'block', fontSize: 11, fontWeight: 400, color: 'var(--text-muted)' }}>{activeYolo8.id}</span>}
                 </th>
-                <th style={{ width: '27%', backgroundColor: 'rgba(71, 85, 105, 0.05)', color: 'var(--text-main)' }}>
+                <th style={{ width: '20%', backgroundColor: 'rgba(71, 85, 105, 0.05)', color: 'var(--text-main)' }}>
                   YOLO11-{selectedVariant}
                   {activeYolo11 && <span style={{ display: 'block', fontSize: 11, fontWeight: 400, color: 'var(--text-muted)' }}>{activeYolo11.id}</span>}
+                </th>
+                <th style={{ width: '20%' }}>
+                  Chênh lệch (YOLO11 so với YOLOv8)
                 </th>
               </tr>
             </thead>
@@ -332,6 +363,16 @@ export const ComparisonScreen: React.FC<ComparisonScreenProps> = ({
                 <td className="mono" style={{ backgroundColor: 'rgba(71, 85, 105, 0.02)' }}>
                   {renderMetric(activeYolo11?.metrics.precision)}
                 </td>
+                <td>
+                  <MetricDelta
+                    current={activeYolo11?.metrics.precision}
+                    previous={activeYolo8?.metrics.precision}
+                    direction="higher"
+                    unit="rate"
+                    metricId="precision"
+                    referenceLabel="so với YOLOv8"
+                  />
+                </td>
               </tr>
               <tr>
                 <td style={{ fontWeight: 600 }}>Recall (Độ bao phủ)</td>
@@ -341,6 +382,36 @@ export const ComparisonScreen: React.FC<ComparisonScreenProps> = ({
                 </td>
                 <td className="mono" style={{ backgroundColor: 'rgba(71, 85, 105, 0.02)' }}>
                   {renderMetric(activeYolo11?.metrics.recall)}
+                </td>
+                <td>
+                  <MetricDelta
+                    current={activeYolo11?.metrics.recall}
+                    previous={activeYolo8?.metrics.recall}
+                    direction="higher"
+                    unit="rate"
+                    metricId="recall"
+                    referenceLabel="so với YOLOv8"
+                  />
+                </td>
+              </tr>
+              <tr>
+                <td style={{ fontWeight: 600 }}>F1-Score (Hài hòa P &amp; R)</td>
+                <td style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>% (2 &times; P &times; R / (P + R))</td>
+                <td className="mono" style={{ backgroundColor: 'rgba(217, 119, 6, 0.02)' }}>
+                  {renderMetric(y8F1)}
+                </td>
+                <td className="mono" style={{ backgroundColor: 'rgba(71, 85, 105, 0.02)' }}>
+                  {renderMetric(y11F1)}
+                </td>
+                <td>
+                  <MetricDelta
+                    current={y11F1}
+                    previous={y8F1}
+                    direction="higher"
+                    unit="rate"
+                    metricId="f1"
+                    referenceLabel="so với YOLOv8"
+                  />
                 </td>
               </tr>
               <tr style={{ backgroundColor: 'rgba(217, 119, 6, 0.03)' }}>
@@ -352,6 +423,16 @@ export const ComparisonScreen: React.FC<ComparisonScreenProps> = ({
                 <td className="mono" style={{ backgroundColor: 'rgba(71, 85, 105, 0.04)', fontWeight: 800 }}>
                   {renderMetric(activeYolo11?.metrics.map50)}
                 </td>
+                <td style={{ backgroundColor: 'rgba(217, 119, 6, 0.04)' }}>
+                  <MetricDelta
+                    current={activeYolo11?.metrics.map50}
+                    previous={activeYolo8?.metrics.map50}
+                    direction="higher"
+                    unit="rate"
+                    metricId="map50"
+                    referenceLabel="so với YOLOv8"
+                  />
+                </td>
               </tr>
               <tr>
                 <td style={{ fontWeight: 600 }} title="Mean Average Precision trên dải IoU 0.50:0.95">mAP@0.50:0.95</td>
@@ -361,6 +442,16 @@ export const ComparisonScreen: React.FC<ComparisonScreenProps> = ({
                 </td>
                 <td className="mono" style={{ backgroundColor: 'rgba(71, 85, 105, 0.02)' }}>
                   {renderMetric(activeYolo11?.metrics.map5095)}
+                </td>
+                <td>
+                  <MetricDelta
+                    current={activeYolo11?.metrics.map5095}
+                    previous={activeYolo8?.metrics.map5095}
+                    direction="higher"
+                    unit="rate"
+                    metricId="map5095"
+                    referenceLabel="so với YOLOv8"
+                  />
                 </td>
               </tr>
               <tr>
@@ -376,6 +467,18 @@ export const ComparisonScreen: React.FC<ComparisonScreenProps> = ({
                     ? `${activeYolo11.metrics.fps.toFixed(1)} ảnh/s`
                     : <span className="em-dash">&mdash;</span>}
                 </td>
+                <td>
+                  <MetricDelta
+                    current={activeYolo11?.metrics.fps}
+                    previous={activeYolo8?.metrics.fps}
+                    direction="higher"
+                    unit="fps"
+                    metricId="fps"
+                    suppressDelta={!canSpeedCompare}
+                    suppressReason="khác/chưa rõ điều kiện, chỉ tham khảo"
+                    referenceLabel="so với YOLOv8"
+                  />
+                </td>
               </tr>
               <tr>
                 <td style={{ fontWeight: 600 }} title="Độ trễ xử lý suy luận cho mỗi ảnh">Độ trễ suy luận (Latency)</td>
@@ -390,6 +493,18 @@ export const ComparisonScreen: React.FC<ComparisonScreenProps> = ({
                     ? `${activeYolo11.metrics.latencyMs.toFixed(1)} ms`
                     : <span className="em-dash">&mdash;</span>}
                 </td>
+                <td>
+                  <MetricDelta
+                    current={activeYolo11?.metrics.latencyMs}
+                    previous={activeYolo8?.metrics.latencyMs}
+                    direction="lower"
+                    unit="ms"
+                    metricId="latency_ms"
+                    suppressDelta={!canSpeedCompare}
+                    suppressReason="khác/chưa rõ điều kiện, chỉ tham khảo"
+                    referenceLabel="so với YOLOv8"
+                  />
+                </td>
               </tr>
             </tbody>
           </table>
@@ -399,57 +514,125 @@ export const ComparisonScreen: React.FC<ComparisonScreenProps> = ({
         <details className="rs-collapsible" style={{ marginTop: 14 }}>
           <summary>Chỉ số phân rã theo từng lớp (hat / person)</summary>
           <div className="rs-collapsible-content">
-            <div className="grid-2" style={{ gap: 14 }}>
-              {/* Hat class block */}
-              <div
-                style={{
-                  padding: 14,
-                  backgroundColor: 'var(--amber-pale)',
-                  border: '1px solid var(--amber-subtle)',
-                  borderRadius: 8,
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-                  <HardHat size={16} color="var(--accent-primary)" />
-                  <span style={{ fontWeight: 700, fontSize: 13, color: 'var(--accent-primary)' }}>
-                    Lớp 0: hat (Người có đội mũ bảo hộ)
-                  </span>
+            {(!activeYolo8?.perClass && !activeYolo11?.perClass) ||
+            (!activeYolo8?.perClass?.hat && !activeYolo8?.perClass?.person &&
+             !activeYolo11?.perClass?.hat && !activeYolo11?.perClass?.person) ? (
+              <p style={{ margin: 0, padding: '12px 16px', color: 'var(--text-muted)', fontSize: 13 }}>
+                Các lượt chạy hiện tại chưa ghi nhận số liệu phân rã chi tiết theo từng lớp (hat/person). Các đợt huấn luyện mới từ backend sẽ tự động ghi nhận các chỉ số này.
+              </p>
+            ) : (
+              <div className="grid-2" style={{ gap: 14 }}>
+                {/* Hat class block */}
+                <div
+                  style={{
+                    padding: 14,
+                    backgroundColor: 'var(--amber-pale)',
+                    border: '1px solid var(--amber-subtle)',
+                    borderRadius: 8,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12 }}>
+                    <HardHat size={16} color="var(--accent-primary)" />
+                    <span style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--accent-primary)' }}>
+                      Lớp 0: hat (Người có đội mũ bảo hộ)
+                    </span>
+                  </div>
+                  <div className="data-table-container">
+                    <table className="data-table" style={{ fontSize: 12.5 }}>
+                      <thead>
+                        <tr>
+                          <th>Chỉ số</th>
+                          <th>YOLOv8</th>
+                          <th>YOLO11</th>
+                          <th>Chênh lệch</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {[
+                          { key: 'precision', label: 'Precision', v8: activeYolo8?.perClass?.hat?.precision, v11: activeYolo11?.perClass?.hat?.precision },
+                          { key: 'recall', label: 'Recall', v8: activeYolo8?.perClass?.hat?.recall, v11: activeYolo11?.perClass?.hat?.recall },
+                          { key: 'f1', label: 'F1-score', v8: calculateF1(activeYolo8?.perClass?.hat?.precision, activeYolo8?.perClass?.hat?.recall), v11: calculateF1(activeYolo11?.perClass?.hat?.precision, activeYolo11?.perClass?.hat?.recall) },
+                          { key: 'map50', label: 'mAP@0.50', v8: activeYolo8?.perClass?.hat?.map50, v11: activeYolo11?.perClass?.hat?.map50 },
+                          { key: 'map5095', label: 'mAP@0.50:0.95', v8: activeYolo8?.perClass?.hat?.map5095, v11: activeYolo11?.perClass?.hat?.map5095 },
+                        ].map((m) => (
+                          <tr key={m.key}>
+                            <td style={{ fontWeight: 600 }}>{m.label}</td>
+                            <td className="mono">{renderMetric(m.v8)}</td>
+                            <td className="mono">{renderMetric(m.v11)}</td>
+                            <td>
+                              <MetricDelta
+                                current={m.v11}
+                                previous={m.v8}
+                                direction="higher"
+                                unit="rate"
+                                metricId={m.key}
+                                showLabel={false}
+                                referenceLabel="so với YOLOv8"
+                              />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
-                  <span style={{ color: 'var(--text-muted)' }}>YOLOv8 mAP@0.50:</span>
-                  {renderMetric(activeYolo8?.perClass?.hat?.map50)}
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-                  <span style={{ color: 'var(--text-muted)' }}>YOLO11 mAP@0.50:</span>
-                  {renderMetric(activeYolo11?.perClass?.hat?.map50)}
-                </div>
-              </div>
 
-              {/* Person class block */}
-              <div
-                style={{
-                  padding: 14,
-                  backgroundColor: 'var(--slate-pale)',
-                  border: '1px solid var(--slate-subtle)',
-                  borderRadius: 8,
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-                  <UserX size={16} color="var(--text-main)" />
-                  <span style={{ fontWeight: 700, fontSize: 13, color: 'var(--text-main)' }}>
-                    Lớp 1: person (Người không đội mũ bảo hộ)
-                  </span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
-                  <span style={{ color: 'var(--text-muted)' }}>YOLOv8 mAP@0.50:</span>
-                  {renderMetric(activeYolo8?.perClass?.person?.map50)}
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-                  <span style={{ color: 'var(--text-muted)' }}>YOLO11 mAP@0.50:</span>
-                  {renderMetric(activeYolo11?.perClass?.person?.map50)}
+                {/* Person class block */}
+                <div
+                  style={{
+                    padding: 14,
+                    backgroundColor: 'var(--slate-pale)',
+                    border: '1px solid var(--slate-subtle)',
+                    borderRadius: 8,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12 }}>
+                    <UserX size={16} color="var(--text-main)" />
+                    <span style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--text-main)' }}>
+                      Lớp 1: person (Người không đội mũ bảo hộ)
+                    </span>
+                  </div>
+                  <div className="data-table-container">
+                    <table className="data-table" style={{ fontSize: 12.5 }}>
+                      <thead>
+                        <tr>
+                          <th>Chỉ số</th>
+                          <th>YOLOv8</th>
+                          <th>YOLO11</th>
+                          <th>Chênh lệch</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {[
+                          { key: 'precision', label: 'Precision', v8: activeYolo8?.perClass?.person?.precision, v11: activeYolo11?.perClass?.person?.precision },
+                          { key: 'recall', label: 'Recall', v8: activeYolo8?.perClass?.person?.recall, v11: activeYolo11?.perClass?.person?.recall },
+                          { key: 'f1', label: 'F1-score', v8: calculateF1(activeYolo8?.perClass?.person?.precision, activeYolo8?.perClass?.person?.recall), v11: calculateF1(activeYolo11?.perClass?.person?.precision, activeYolo11?.perClass?.person?.recall) },
+                          { key: 'map50', label: 'mAP@0.50', v8: activeYolo8?.perClass?.person?.map50, v11: activeYolo11?.perClass?.person?.map50 },
+                          { key: 'map5095', label: 'mAP@0.50:0.95', v8: activeYolo8?.perClass?.person?.map5095, v11: activeYolo11?.perClass?.person?.map5095 },
+                        ].map((m) => (
+                          <tr key={m.key}>
+                            <td style={{ fontWeight: 600 }}>{m.label}</td>
+                            <td className="mono">{renderMetric(m.v8)}</td>
+                            <td className="mono">{renderMetric(m.v11)}</td>
+                            <td>
+                              <MetricDelta
+                                current={m.v11}
+                                previous={m.v8}
+                                direction="higher"
+                                unit="rate"
+                                metricId={m.key}
+                                showLabel={false}
+                                referenceLabel="so với YOLOv8"
+                              />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </div>
         </details>
       </section>

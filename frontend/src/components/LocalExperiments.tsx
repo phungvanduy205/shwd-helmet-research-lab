@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { ImportedRun } from '../types/experiments';
 import { Activity, AlertTriangle, CheckCircle2, Download, FileText } from 'lucide-react';
+import { MetricDelta } from './MetricDelta';
+import { calculateF1 } from '../utils/metricDelta';
 import {
   TrainingProgress,
   CurrentTrainingState,
@@ -11,6 +13,177 @@ import {
 } from './TrainingProgress';
 
 export type { CurrentTrainingState, EpochMetrics, ModelQueueItem };
+
+const formatRate = (val: number | null | undefined): string => {
+  if (val === null || val === undefined || isNaN(val)) return '—';
+  return `${(val * 100).toFixed(2)}%`;
+};
+
+interface LocalRunsTableProps {
+  runs: ImportedRun[];
+}
+
+const LocalRunsTable: React.FC<LocalRunsTableProps> = ({ runs }) => {
+  const [referenceRunId, setReferenceRunId] = useState<string>('');
+
+  const refRun = useMemo(
+    () => runs.find((r) => r.id === referenceRunId) || null,
+    [runs, referenceRunId]
+  );
+
+  const refF1 = useMemo(
+    () => (refRun ? calculateF1(refRun.metrics.precision, refRun.metrics.recall) : null),
+    [refRun]
+  );
+
+  return (
+    <div className="local-runs-table-wrapper" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {/* Explicit Reference Selector for Same-Model/Split/Variant Delta Comparison */}
+      <div
+        className="et-same-model-controls"
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+          padding: '8px 12px',
+          background: 'var(--surface-secondary, #fffbeb)',
+          border: '1px solid var(--border-light, #fde68a)',
+          borderRadius: 6,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <label htmlFor="local-ref-run-selector" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-main)' }}>
+            Mốc đối chiếu tham chiếu:
+          </label>
+          <select
+            id="local-ref-run-selector"
+            className="form-control"
+            style={{ fontSize: 12, padding: '4px 8px', maxWidth: 360 }}
+            value={referenceRunId}
+            onChange={(e) => setReferenceRunId(e.target.value)}
+            aria-label="Chọn lượt đo làm mốc tham chiếu đối chiếu"
+          >
+            <option value="">-- Không chọn mốc tham chiếu --</option>
+            {runs.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.model}{r.variant} &middot; {r.split.toUpperCase()} &middot; {r.id}
+              </option>
+            ))}
+          </select>
+        </div>
+        {refRun && (
+          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+            Đang so sánh các lượt đo cùng mô hình ({refRun.model}{refRun.variant}) &amp; tập ({refRun.split.toUpperCase()})
+          </span>
+        )}
+      </div>
+
+      <div className="data-table-container">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Mô hình</th>
+              <th>Tập</th>
+              <th>Precision</th>
+              <th>Recall</th>
+              <th>F1-Score</th>
+              <th>mAP@50</th>
+              <th>mAP@50-95</th>
+              <th>Δ mAP@50</th>
+              <th>Δ F1-Score</th>
+              <th>Tệp gốc</th>
+            </tr>
+          </thead>
+          <tbody>
+            {runs.map((run) => {
+              const runF1 = calculateF1(run.metrics.precision, run.metrics.recall);
+              const isRef = refRun && run.id === refRun.id;
+              const isCompatible =
+                refRun &&
+                run.model === refRun.model &&
+                run.variant === refRun.variant &&
+                run.split === refRun.split;
+
+              return (
+                <tr key={run.id}>
+                  <td>
+                    <span className="mono" style={{ fontWeight: 600 }}>
+                      {run.model}{run.variant}
+                    </span>
+                  </td>
+                  <td>
+                    <span className={`badge badge-${run.split}`} style={{ textTransform: 'uppercase' }}>
+                      {run.split}
+                    </span>
+                  </td>
+                  <td className="mono">{formatRate(run.metrics.precision)}</td>
+                  <td className="mono">{formatRate(run.metrics.recall)}</td>
+                  <td className="mono">{formatRate(runF1)}</td>
+                  <td className="mono" style={{ fontWeight: 600 }}>{formatRate(run.metrics.map50)}</td>
+                  <td className="mono">{formatRate(run.metrics.map5095)}</td>
+                  <td>
+                    {!refRun ? (
+                      <span className="em-dash" style={{ color: 'var(--text-faint)' }}>&mdash;</span>
+                    ) : isRef ? (
+                      <span className="badge" style={{ fontSize: 10.5, fontWeight: 700 }}>Mốc chuẩn</span>
+                    ) : !isCompatible ? (
+                      <span style={{ fontSize: 11, color: 'var(--text-muted)' }} title="Khác mô hình, biến thể hoặc tập phân chia">
+                        Khác điều kiện
+                      </span>
+                    ) : (
+                      <MetricDelta
+                        current={run.metrics.map50}
+                        previous={refRun.metrics.map50}
+                        direction="higher"
+                        unit="rate"
+                        metricId="map50"
+                        showLabel={false}
+                        referenceLabel={`so với ${refRun.id}`}
+                      />
+                    )}
+                  </td>
+                  <td>
+                    {!refRun ? (
+                      <span className="em-dash" style={{ color: 'var(--text-faint)' }}>&mdash;</span>
+                    ) : isRef ? (
+                      <span className="badge" style={{ fontSize: 10.5, fontWeight: 700 }}>Mốc chuẩn</span>
+                    ) : !isCompatible ? (
+                      <span style={{ fontSize: 11, color: 'var(--text-muted)' }} title="Khác mô hình, biến thể hoặc tập phân chia">
+                        Khác điều kiện
+                      </span>
+                    ) : (
+                      <MetricDelta
+                        current={runF1}
+                        previous={refF1}
+                        direction="higher"
+                        unit="rate"
+                        metricId="f1"
+                        showLabel={false}
+                        referenceLabel={`so với ${refRun.id}`}
+                      />
+                    )}
+                  </td>
+                  <td>
+                    <a
+                      href={`/api/artifacts/${encodeURIComponent(run.id.replace(/-(train|val|test)$/, ''))}/metrics-${run.split}.json`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="local-exp-json-link"
+                    >
+                      metrics-{run.split}.json
+                    </a>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
 
 export interface LocalExperimentState {
   workflow?: { state: string; stage?: string; error?: string; updatedAt?: string } | null;
@@ -209,39 +382,7 @@ export const LocalExperiments: React.FC<LocalExperimentsProps> = ({
 
           {/* Runs Table */}
           {runs.length > 0 && (
-            <div className="data-table-container">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Mô hình</th>
-                    <th>Tập phân chia</th>
-                    <th>mAP@50</th>
-                    <th>mAP@50-95</th>
-                    <th>Tệp gốc</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {runs.map(run => (
-                    <tr key={run.id}>
-                      <td><span className="mono" style={{ fontWeight: 600 }}>{run.model}{run.variant}</span></td>
-                      <td><span className={`badge badge-${run.split}`} style={{ textTransform: 'uppercase' }}>{run.split}</span></td>
-                      <td className="mono">{run.metrics.map50 === null || !Number.isFinite(run.metrics.map50) ? '—' : `${(run.metrics.map50 * 100).toFixed(2)}%`}</td>
-                      <td className="mono">{run.metrics.map5095 === null || !Number.isFinite(run.metrics.map5095) ? '—' : `${(run.metrics.map5095 * 100).toFixed(2)}%`}</td>
-                      <td>
-                        <a
-                          href={`/api/artifacts/${encodeURIComponent(run.id.replace(/-(train|val|test)$/, ''))}/metrics-${run.split}.json`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="local-exp-json-link"
-                        >
-                          metrics-{run.split}.json
-                        </a>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <LocalRunsTable runs={runs} />
           )}
 
           {/* Model Analysis Collapsibles */}
@@ -408,39 +549,7 @@ export const LocalExperiments: React.FC<LocalExperimentsProps> = ({
 
       {/* Runs Table */}
       {runs.length > 0 && (
-        <div className="data-table-container">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Mô hình</th>
-                <th>Tập phân chia</th>
-                <th>mAP@50</th>
-                <th>mAP@50-95</th>
-                <th>Tệp gốc</th>
-              </tr>
-            </thead>
-            <tbody>
-              {runs.map(run => (
-                <tr key={run.id}>
-                  <td><span className="mono" style={{ fontWeight: 600 }}>{run.model}{run.variant}</span></td>
-                  <td><span className={`badge badge-${run.split}`} style={{ textTransform: 'uppercase' }}>{run.split}</span></td>
-                  <td className="mono">{run.metrics.map50 === null ? '—' : `${(run.metrics.map50 * 100).toFixed(2)}%`}</td>
-                  <td className="mono">{run.metrics.map5095 === null ? '—' : `${(run.metrics.map5095 * 100).toFixed(2)}%`}</td>
-                  <td>
-                    <a
-                      href={`/api/artifacts/${encodeURIComponent(run.id.replace(/-(train|val|test)$/, ''))}/metrics-${run.split}.json`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="local-exp-json-link"
-                    >
-                      metrics-{run.split}.json
-                    </a>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <LocalRunsTable runs={runs} />
       )}
 
       {/* Model Analysis Collapsibles */}

@@ -22,6 +22,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
+      - run: npm run test:metrics
 
   python:
     runs-on: ubuntu-latest
@@ -35,4 +36,4 @@ jobs:
       - name: Compile source
         run: python -m compileall -q backend scripts
       - name: API and progress contracts
-        run: python -m unittest backend.test_app backend.test_dataset backend.test_training_progress backend.test_quality_metrics scripts.test_reviewed_headwear scripts.test_detection_details -q
+        run: python -m unittest backend.test_app backend.test_dataset backend.test_training_progress backend.test_quality_metrics scripts.test_reviewed_headwear scripts.test_detection_details scripts.test_epoch_telemetry scripts.test_quality_evaluation_snapshot -q

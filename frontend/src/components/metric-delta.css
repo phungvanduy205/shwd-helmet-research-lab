@@ -1,0 +1,240 @@
+/* =============================================================================
+   Metric Delta Badge Styles (Research Amber/Slate Design System)
+   Prefix: md-
+   Accessible, high contrast, readable on light and dark surfaces
+   ============================================================================= */
+
+.md-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  padding: 1.5px 6px;
+  border-radius: var(--radius-sm, 4px);
+  white-space: nowrap;
+  vertical-align: middle;
+  text-decoration: none;
+  user-select: none;
+  letter-spacing: -0.01em;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+/* Improvement: Accessible Green (#15803d) */
+.md-badge.md-better {
+  background: #f0fdf4;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+
+/* Regression: Accessible Red (#b91c1c) */
+.md-badge.md-worse {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+/* Neutral / Tie: Accessible Slate (#64748b) */
+.md-badge.md-neutral {
+  background: #f8fafc;
+  color: #64748b;
+  border: 1px solid #cbd5e1;
+}
+
+/* Unavailable / Missing Baseline */
+.md-badge.md-unavailable {
+  background: #f8fafc;
+  color: #64748b;
+  border: 1px solid #e2e8f0;
+  font-size: 10.5px;
+}
+
+/* Suppressed speed delta due to hardware / timing mismatch */
+.md-badge.md-suppressed {
+  background: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fde68a;
+  font-size: 10.5px;
+}
+
+.md-arrow {
+  display: inline-block;
+  font-weight: 700;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.md-value {
+  font-weight: 700;
+}
+
+.md-label {
+  font-size: 10px;
+  font-weight: 500;
+  margin-left: 2px;
+  opacity: 0.9;
+}
+
+/* Dark mode surface compatibility */
+:root[data-theme='dark'] .md-badge.md-better,
+[data-theme='dark'] .md-badge.md-better {
+  background: rgba(21, 128, 61, 0.16);
+  color: #4ade80;
+  border-color: rgba(74, 222, 128, 0.35);
+}
+
+:root[data-theme='dark'] .md-badge.md-worse,
+[data-theme='dark'] .md-badge.md-worse {
+  background: rgba(185, 28, 28, 0.16);
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+:root[data-theme='dark'] .md-badge.md-neutral,
+[data-theme='dark'] .md-badge.md-neutral {
+  background: rgba(100, 116, 139, 0.16);
+  color: #94a3b8;
+  border-color: rgba(148, 163, 184, 0.35);
+}
+
+:root[data-theme='dark'] .md-badge.md-unavailable,
+[data-theme='dark'] .md-badge.md-unavailable {
+  background: rgba(100, 116, 139, 0.12);
+  color: #94a3b8;
+  border-color: rgba(100, 116, 139, 0.25);
+}
+
+:root[data-theme='dark'] .md-badge.md-suppressed,
+[data-theme='dark'] .md-badge.md-suppressed {
+  background: rgba(217, 119, 6, 0.16);
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+/* Focus and Reduced Motion */
+.md-badge:focus-visible {
+  outline: 2px solid var(--border-focus, #d97706);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .md-badge,
+  .md-arrow {
+    transition: none !important;
+  }
+}
+
+/* Common container layouts for MetricDelta across tables & subpanels */
+.et-same-model-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-end;
+  margin-bottom: 0.75rem;
+  padding: 0.75rem;
+  background-color: var(--surface-secondary, #fffbeb);
+  border: 1px solid var(--border-light, #fde68a);
+  border-radius: 8px;
+}
+
+.et-sm-control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 220px;
+  flex: 1 1 220px;
+}
+
+.et-same-model-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.et-segmented-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.et-tab-btn {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  border-radius: 8px;
+  background: var(--surface-primary, #fff);
+  color: var(--text-main, #1e293b);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.et-tab-btn.is-active {
+  background: #fef3c7;
+  border-color: #d97706;
+  color: #78350f;
+}
+
+.et-tab-btn:focus-visible {
+  outline: 2px solid #d97706;
+  outline-offset: 2px;
+}
+
+.et-condition-warning {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.4rem 0.6rem;
+  background-color: #fef3c7;
+  border-left: 3px solid #d97706;
+  border-radius: 4px;
+}
+
+.et-delta-cell {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+
+/* Comparison screen legend & delta cells */
+.cmp-legend-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+  color: #475569;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface-secondary, #f8fafc);
+  border: 1px solid var(--border-light, #e2e8f0);
+  border-radius: 6px;
+  margin-bottom: 1rem;
+}
+
+.cmp-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+@media (max-width: 640px) {
+  .et-same-model-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .et-sm-control-group {
+    flex: 0 0 auto;
+    min-width: 0;
+    width: 100%;
+  }
+  .et-sm-control-group .et-select {
+    min-width: 0;
+    max-width: 100%;
+  }
+}

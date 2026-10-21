@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "test:metrics": "node scripts/check-metric-delta.cjs",
     "preview": "vite preview"
   },
   "dependencies": {

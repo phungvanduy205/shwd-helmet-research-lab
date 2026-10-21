@@ -746,5 +746,238 @@ class SelectedTrainingSourceTests(unittest.TestCase):
             self.assertFalse(result["available"])
 
 
+class EpochTelemetryAdditiveParsingTests(unittest.TestCase):
+    def test_f1_calculation_zero_and_missing(self):
+        """Test F1 is harmonic mean of P and R, 0.0 when zero, and None when either is missing."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            csv_path = root / "results.csv"
+            csv_path.write_text(
+                "epoch,time,train/box_loss,train/cls_loss,train/dfl_loss,metrics/precision(B),metrics/recall(B),metrics/mAP50(B),metrics/mAP50-95(B),val/box_loss,val/cls_loss,val/dfl_loss,lr/pg0\n"
+                # Row 1: Valid P and R -> F1 = 2 * 0.92 * 0.88 / (0.92 + 0.88) = 0.89956
+                "1,100.0,1.0,0.5,0.8,0.92,0.88,0.95,0.60,1.1,0.5,0.9,0.001\n"
+                # Row 2: P=0, R=0 -> F1 = 0.0
+                "2,200.0,1.0,0.5,0.8,0.0,0.0,0.0,0.0,1.1,0.5,0.9,0.001\n"
+                # Row 3: P=0.5, R=0.0 -> F1 = 0.0
+                "3,300.0,1.0,0.5,0.8,0.5,0.0,0.0,0.0,1.1,0.5,0.9,0.001\n"
+                # Row 4: P is missing (null/nan) -> F1 is None
+                "4,400.0,1.0,0.5,0.8,nan,0.88,0.95,0.60,1.1,0.5,0.9,0.001\n"
+                # Row 5: R is missing -> F1 is None
+                "5,500.0,1.0,0.5,0.8,0.92,,0.95,0.60,1.1,0.5,0.9,0.001\n"
+            )
+            history, _ = parse_results_csv(csv_path)
+            self.assertEqual(len(history), 5)
+            self.assertEqual(history[0]["f1"], 0.89956)
+            self.assertEqual(history[1]["f1"], 0.0)
+            self.assertEqual(history[2]["f1"], 0.0)
+            self.assertIsNone(history[3]["f1"])
+            self.assertIsNone(history[4]["f1"])
+
+    def test_total_loss_train_and_val_and_gap(self):
+        """Test trainLoss and valLoss sum all 3 only when all are known, and gap is val-train."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            csv_path = root / "results.csv"
+            csv_path.write_text(
+                "epoch,time,train/box_loss,train/cls_loss,train/dfl_loss,metrics/precision(B),metrics/recall(B),metrics/mAP50(B),metrics/mAP50-95(B),val/box_loss,val/cls_loss,val/dfl_loss,lr/pg0\n"
+                # Row 1: All 3 known for train and val
+                "1,100.0,1.2,0.4,0.6,0.9,0.9,0.9,0.6,1.5,0.5,0.7,0.001\n"
+                # Row 2: train/cls_loss missing -> trainLoss is None, gap is None
+                "2,200.0,1.2,nan,0.6,0.9,0.9,0.9,0.6,1.5,0.5,0.7,0.001\n"
+                # Row 3: val/dfl_loss missing -> valLoss is None, gap is None
+                "3,300.0,1.2,0.4,0.6,0.9,0.9,0.9,0.6,1.5,0.5,,0.001\n"
+            )
+            history, _ = parse_results_csv(csv_path)
+            self.assertEqual(len(history), 3)
+
+            # Row 1: trainLoss = 1.2 + 0.4 + 0.6 = 2.2, valLoss = 1.5 + 0.5 + 0.7 = 2.7, gap = 0.5
+            self.assertEqual(history[0]["trainLoss"], 2.2)
+            self.assertEqual(history[0]["valLoss"], 2.7)
+            self.assertEqual(history[0]["valTrainLossGap"], 0.5)
+
+            # Row 2: trainLoss is None -> valTrainLossGap is None even though valLoss is 2.7
+            self.assertIsNone(history[1]["trainLoss"])
+            self.assertEqual(history[1]["valLoss"], 2.7)
+            self.assertIsNone(history[1]["valTrainLossGap"])
+
+            # Row 3: valLoss is None -> valTrainLossGap is None even though trainLoss is 2.2
+            self.assertEqual(history[2]["trainLoss"], 2.2)
+            self.assertIsNone(history[2]["valLoss"])
+            self.assertIsNone(history[2]["valTrainLossGap"])
+
+    def test_epoch_seconds_consecutive_and_timer_reset(self):
+        """Test epochSeconds difference of cumulative seconds for consecutive epochs, null on reset/discontinuity."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            csv_path = root / "results.csv"
+            csv_path.write_text(
+                "epoch,time,train/box_loss,train/cls_loss,train/dfl_loss,metrics/precision(B),metrics/recall(B),metrics/mAP50(B),metrics/mAP50-95(B),val/box_loss,val/cls_loss,val/dfl_loss,lr/pg0\n"
+                # Row 1: First row -> epochSeconds is None
+                "1,1000.0,1.0,0.5,0.8,0.9,0.8,0.9,0.6,1.0,0.5,0.8,0.001\n"
+                # Row 2: Consecutive (2 == 1+1), diff = 1500 - 1000 = 500.0
+                "2,1500.0,1.0,0.5,0.8,0.9,0.8,0.9,0.6,1.0,0.5,0.8,0.001\n"
+                # Row 3: Consecutive (3 == 2+1), but diff is negative (timer reset to 1200) -> epochSeconds is None
+                "3,1200.0,1.0,0.5,0.8,0.9,0.8,0.9,0.6,1.0,0.5,0.8,0.001\n"
+                # Row 4: Consecutive (4 == 3+1), diff = 1800 - 1200 = 600.0
+                "4,1800.0,1.0,0.5,0.8,0.9,0.8,0.9,0.6,1.0,0.5,0.8,0.001\n"
+                # Row 5: Non-consecutive (6 != 4+1) -> epochSeconds is None
+                "6,3000.0,1.0,0.5,0.8,0.9,0.8,0.9,0.6,1.0,0.5,0.8,0.001\n"
+            )
+            history, _ = parse_results_csv(csv_path)
+            self.assertEqual(len(history), 5)
+            self.assertIsNone(history[0]["epochSeconds"])
+            self.assertEqual(history[1]["epochSeconds"], 500.0)
+            self.assertIsNone(history[2]["epochSeconds"])
+            self.assertEqual(history[3]["epochSeconds"], 600.0)
+            self.assertIsNone(history[4]["epochSeconds"])
+
+    def test_learning_rate_parsing(self):
+        """Test learningRate extracted from lr/pg0."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            csv_path = root / "results.csv"
+            csv_path.write_text(
+                "epoch,time,train/box_loss,train/cls_loss,train/dfl_loss,metrics/precision(B),metrics/recall(B),metrics/mAP50(B),metrics/mAP50-95(B),val/box_loss,val/cls_loss,val/dfl_loss,lr/pg0\n"
+                "1,100.0,1.0,0.5,0.8,0.9,0.8,0.9,0.6,1.0,0.5,0.8,0.00045\n"
+                "2,200.0,1.0,0.5,0.8,0.9,0.8,0.9,0.6,1.0,0.5,0.8,nan\n"
+            )
+            history, _ = parse_results_csv(csv_path)
+            self.assertEqual(history[0]["learningRate"], 0.00045)
+            self.assertIsNone(history[1]["learningRate"])
+
+    def test_sidecar_epoch_alignment_and_absence(self):
+        """Test perClass joined from epoch-metrics.json by exact epoch, null when absent."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            csv_path = root / "results.csv"
+            csv_path.write_text(
+                "epoch,time,train/box_loss,train/cls_loss,train/dfl_loss,metrics/precision(B),metrics/recall(B),metrics/mAP50(B),metrics/mAP50-95(B),val/box_loss,val/cls_loss,val/dfl_loss,lr/pg0\n"
+                "1,100.0,1.0,0.5,0.8,0.9,0.8,0.9,0.6,1.0,0.5,0.8,0.001\n"
+                "2,200.0,1.0,0.5,0.8,0.9,0.8,0.9,0.6,1.0,0.5,0.8,0.001\n"
+                "3,300.0,1.0,0.5,0.8,0.9,0.8,0.9,0.6,1.0,0.5,0.8,0.001\n"
+            )
+
+            # Case A: No sidecar present -> perClass is None for all
+            history_no_sidecar, _ = parse_results_csv(csv_path)
+            for row in history_no_sidecar:
+                self.assertIsNone(row["perClass"])
+
+            # Case B: Sidecar with epoch 1 and 2
+            sidecar_path = root / "epoch-metrics.json"
+            sidecar_data = {
+                "version": 1,
+                "rows": [
+                    {
+                        "epoch": 1,
+                        "perClass": {
+                            "hat": {
+                                "precision": 0.92,
+                                "recall": 0.88,
+                                "f1": 0.89956,
+                                "map50": 0.94,
+                                "map5095": 0.62,
+                                "support": 1500,
+                            },
+                            "person": {
+                                "precision": 0.85,
+                                "recall": 0.80,
+                                "f1": 0.82424,
+                                "map50": 0.89,
+                                "map5095": 0.55,
+                                "support": 2000,
+                            },
+                        },
+                    },
+                    {
+                        "epoch": 2,
+                        "perClass": {
+                            "hat": {
+                                "precision": 0.93,
+                                "recall": 0.89,
+                                "f1": 0.90956,
+                                "map50": 0.95,
+                                "map5095": 0.63,
+                                "support": 1500,
+                            },
+                            "person": None,  # Missing in validation
+                        },
+                    },
+                ],
+            }
+            sidecar_path.write_text(json.dumps(sidecar_data))
+
+            history_with_sidecar, _ = parse_results_csv(csv_path)
+            self.assertEqual(len(history_with_sidecar), 3)
+
+            # Epoch 1: both classes present
+            pc1 = history_with_sidecar[0]["perClass"]
+            self.assertIsNotNone(pc1)
+            self.assertEqual(pc1["hat"]["precision"], 0.92)
+            self.assertEqual(pc1["hat"]["support"], 1500)
+            self.assertEqual(pc1["person"]["precision"], 0.85)
+
+            # Epoch 2: hat present, person is None
+            pc2 = history_with_sidecar[1]["perClass"]
+            self.assertIsNotNone(pc2)
+            self.assertEqual(pc2["hat"]["precision"], 0.93)
+            self.assertIsNone(pc2["person"])
+
+            # Epoch 3: not in sidecar -> None
+            self.assertIsNone(history_with_sidecar[2]["perClass"])
+
+    def test_sidecar_malformed_and_ontology_rejection(self):
+        """Test malformed JSON, version mismatch, oversized files, and unexpected classes are safely rejected."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            csv_path = root / "results.csv"
+            csv_path.write_text(
+                "epoch,time,train/box_loss,train/cls_loss,train/dfl_loss,metrics/precision(B),metrics/recall(B),metrics/mAP50(B),metrics/mAP50-95(B),val/box_loss,val/cls_loss,val/dfl_loss,lr/pg0\n"
+                "1,100.0,1.0,0.5,0.8,0.9,0.8,0.9,0.6,1.0,0.5,0.8,0.001\n"
+            )
+            sidecar_path = root / "epoch-metrics.json"
+
+            # 1. Version != 1 rejected
+            sidecar_path.write_text(json.dumps({"version": 2, "rows": [{"epoch": 1, "perClass": {"hat": {"precision": 0.9}}}]}))
+            h, _ = parse_results_csv(csv_path)
+            self.assertIsNone(h[0]["perClass"])
+
+            # 2. Corrupted JSON rejected
+            sidecar_path.write_text("{corrupt json syntax")
+            h, _ = parse_results_csv(csv_path)
+            self.assertIsNone(h[0]["perClass"])
+
+            # 3. Mismatched ontology (class 'car' or 'dog') rejected
+            sidecar_path.write_text(json.dumps({
+                "version": 1,
+                "rows": [{"epoch": 1, "perClass": {"dog": {"precision": 0.9}}}]
+            }))
+            h, _ = parse_results_csv(csv_path)
+            self.assertIsNone(h[0]["perClass"])
+
+    def test_deduplicate_epochs_safely(self):
+        """Test resume duplicate epoch rows in results.csv are safely deduped to the latest occurrence."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            csv_path = root / "results.csv"
+            csv_path.write_text(
+                "epoch,time,train/box_loss,train/cls_loss,train/dfl_loss,metrics/precision(B),metrics/recall(B),metrics/mAP50(B),metrics/mAP50-95(B),val/box_loss,val/cls_loss,val/dfl_loss,lr/pg0\n"
+                "1,100.0,1.4,0.6,0.9,0.90,0.85,0.90,0.55,1.4,0.6,0.9,0.001\n"
+                # Old crashed attempt at epoch 2
+                "2,200.0,1.3,0.5,0.8,0.91,0.86,0.91,0.56,1.3,0.5,0.8,0.001\n"
+                # Resumed run repeats epoch 2 with better loss and updated time
+                "2,210.0,1.1,0.4,0.7,0.93,0.88,0.93,0.58,1.2,0.4,0.7,0.001\n"
+                "3,320.0,1.0,0.3,0.6,0.94,0.89,0.94,0.60,1.1,0.3,0.6,0.001\n"
+            )
+            history, _ = parse_results_csv(csv_path)
+            self.assertEqual(len(history), 3)
+            self.assertEqual(history[0]["epoch"], 1)
+            self.assertEqual(history[1]["epoch"], 2)
+            self.assertEqual(history[1]["seconds"], 210.0)  # Latest row for epoch 2
+            self.assertEqual(history[1]["trainBoxLoss"], 1.1)
+            self.assertEqual(history[1]["epochSeconds"], 110.0)  # 210.0 - 100.0
+            self.assertEqual(history[2]["epoch"], 3)
+            self.assertEqual(history[2]["epochSeconds"], 110.0)  # 320.0 - 210.0
+
+
 if __name__ == "__main__":
     unittest.main()

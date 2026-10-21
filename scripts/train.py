@@ -42,6 +42,11 @@ def main():
     import ultralytics
     from ultralytics import YOLO
     model = YOLO(str(output / "weights/last.pt") if args.resume else f"{args.model}{args.variant}.pt")
+    try:
+        from scripts.epoch_telemetry import attach_epoch_telemetry
+    except ImportError:
+        from epoch_telemetry import attach_epoch_telemetry
+    attach_epoch_telemetry(model)
     resume_events = []
     if args.resume:
         resume_path = output / "resume-events.json"

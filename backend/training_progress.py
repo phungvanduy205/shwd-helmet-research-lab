@@ -21,6 +21,8 @@ MODELS = ["yolov8n", "yolo11n"]
 MAX_LOG_TAIL_BYTES = 128 * 1024  # Read at most 128 KiB from log tail
 MAX_CSV_HISTORY = 500
 STALE_THRESHOLD_SECONDS = 120.0
+MAX_SIDECAR_BYTES = 2 * 1024 * 1024  # 2 MiB
+ALLOWED_CLASSES = ("hat", "person")
 
 # Regex for training progress line:
 # e.g. "       8/12         0G      1.374     0.5675     0.9608        346        640: 25% ━━━───────── 165/641 1.6s/it 4:20<12:56"
@@ -230,13 +232,99 @@ def read_log_tail(log_path: Path, max_bytes: int = MAX_LOG_TAIL_BYTES) -> tuple[
         return "", None
 
 
+def _read_sidecar_epoch_metrics(sidecar_path: Path) -> dict[int, dict[str, Any] | None]:
+    """Read epoch-metrics.json sidecar safely up to 2 MiB, returning map of epoch -> validated perClass dict or None."""
+    try:
+        if not sidecar_path.is_file():
+            return {}
+        stat = sidecar_path.stat()
+        if stat.st_size > MAX_SIDECAR_BYTES or stat.st_size == 0:
+            return {}
+        with open(sidecar_path, "r", encoding="utf-8", errors="replace") as f:
+            data = json.load(f)
+        if not isinstance(data, dict):
+            return {}
+        if data.get("version") != 1:
+            return {}
+        rows = data.get("rows")
+        if not isinstance(rows, list):
+            return {}
+
+        result: dict[int, dict[str, Any] | None] = {}
+        for r in rows:
+            if not isinstance(r, dict):
+                continue
+            raw_epoch = r.get("epoch")
+            ep = raw_epoch if isinstance(raw_epoch, int) and not isinstance(raw_epoch, bool) else None
+            if ep is None or ep <= 0:
+                continue
+
+            raw_pc = r.get("perClass")
+            if not isinstance(raw_pc, dict):
+                result[ep] = None
+                continue
+
+            # Validate ontology: reject if any unexpected class is present
+            if any(k not in ALLOWED_CLASSES for k in raw_pc.keys()):
+                result[ep] = None
+                continue
+
+            parsed_pc: dict[str, Any] = {}
+            has_any_valid_class = False
+
+            for c in ALLOWED_CLASSES:
+                if c not in raw_pc:
+                    parsed_pc[c] = None
+                    continue
+                c_data = raw_pc[c]
+                if c_data is None or not isinstance(c_data, dict):
+                    parsed_pc[c] = None
+                    continue
+
+                def rate(key):
+                    value = c_data.get(key)
+                    return None if isinstance(value, bool) else _clean_metric_float(value)
+
+                p = rate("precision")
+                rec = rate("recall")
+                f1_val = rate("f1")
+                if f1_val is None and p is not None and rec is not None:
+                    f1_val = round(2.0 * p * rec / (p + rec), 5) if (p + rec) > 0 else 0.0
+                m50 = rate("map50")
+                m5095 = rate("map5095")
+                raw_support = c_data.get("support")
+                sup = raw_support if isinstance(raw_support, int) and not isinstance(raw_support, bool) and raw_support >= 0 else None
+
+                if all(v is None for v in (p, rec, f1_val, m50, m5095, sup)):
+                    parsed_pc[c] = None
+                else:
+                    parsed_pc[c] = {
+                        "precision": p,
+                        "recall": rec,
+                        "f1": f1_val,
+                        "map50": m50,
+                        "map5095": m5095,
+                        "support": sup,
+                    }
+                    has_any_valid_class = True
+
+            result[ep] = parsed_pc if has_any_valid_class else None
+
+        return result
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError, ValueError):
+        return {}
+
+
 def parse_results_csv(csv_path: Path, max_rows: int = MAX_CSV_HISTORY) -> tuple[list[dict[str, Any]], float | None]:
     """Parse results.csv, returning valid EpochMetrics rows up to max_rows."""
     mtime = get_file_mtime_safely(csv_path)
     if mtime is None:
         return [], None
     try:
-        history: list[dict[str, Any]] = []
+        sidecar_path = csv_path.parent / "epoch-metrics.json"
+        sidecar_metrics = _read_sidecar_epoch_metrics(sidecar_path)
+
+        epoch_rows: dict[int, dict[str, Any]] = {}
         with open(csv_path, "r", encoding="utf-8", errors="replace") as f:
             reader = csv.reader(f)
             header_row = next(reader, None)
@@ -269,21 +357,80 @@ def parse_results_csv(csv_path: Path, max_rows: int = MAX_CSV_HISTORY) -> tuple[
                 except (ValueError, TypeError, OverflowError):
                     continue
 
+                p = _clean_metric_float(get_val("metrics/precision(B)"))
+                r = _clean_metric_float(get_val("metrics/recall(B)"))
+                if p is not None and r is not None:
+                    f1 = round((2.0 * p * r) / (p + r), 5) if (p + r) > 0.0 else 0.0
+                else:
+                    f1 = None
+
+                tb = _clean_positive_float(get_val("train/box_loss"))
+                tc = _clean_positive_float(get_val("train/cls_loss"))
+                td = _clean_positive_float(get_val("train/dfl_loss"))
+                if tb is not None and tc is not None and td is not None:
+                    train_loss = round(tb + tc + td, 5)
+                else:
+                    train_loss = None
+
+                vb = _clean_positive_float(get_val("val/box_loss"))
+                vc = _clean_positive_float(get_val("val/cls_loss"))
+                vd = _clean_positive_float(get_val("val/dfl_loss"))
+                if vb is not None and vc is not None and vd is not None:
+                    val_loss = round(vb + vc + vd, 5)
+                else:
+                    val_loss = None
+
+                if val_loss is not None and train_loss is not None:
+                    val_train_loss_gap = round(val_loss - train_loss, 5)
+                else:
+                    val_train_loss_gap = None
+
+                lr = _clean_positive_float(get_val("lr/pg0"))
+                per_class = sidecar_metrics.get(epoch_num, None)
+
                 item = {
                     "epoch": epoch_num,
-                    "precision": _clean_metric_float(get_val("metrics/precision(B)")),
-                    "recall": _clean_metric_float(get_val("metrics/recall(B)")),
+                    "precision": p,
+                    "recall": r,
+                    "f1": f1,
                     "map50": _clean_metric_float(get_val("metrics/mAP50(B)")),
                     "map5095": _clean_metric_float(get_val("metrics/mAP50-95(B)")),
-                    "trainBoxLoss": _clean_positive_float(get_val("train/box_loss")),
-                    "trainClsLoss": _clean_positive_float(get_val("train/cls_loss")),
-                    "trainDflLoss": _clean_positive_float(get_val("train/dfl_loss")),
-                    "valBoxLoss": _clean_positive_float(get_val("val/box_loss")),
-                    "valClsLoss": _clean_positive_float(get_val("val/cls_loss")),
-                    "valDflLoss": _clean_positive_float(get_val("val/dfl_loss")),
+                    "trainBoxLoss": tb,
+                    "trainClsLoss": tc,
+                    "trainDflLoss": td,
+                    "trainLoss": train_loss,
+                    "valBoxLoss": vb,
+                    "valClsLoss": vc,
+                    "valDflLoss": vd,
+                    "valLoss": val_loss,
+                    "valTrainLossGap": val_train_loss_gap,
                     "seconds": _clean_positive_float(get_val("time")),
+                    "epochSeconds": None,
+                    "learningRate": lr,
+                    "perClass": per_class,
                 }
-                history.append(item)
+                # Dedupe epochs safely: later row overwrites earlier for the same epoch
+                epoch_rows[epoch_num] = item
+
+        # Deduplicate and sort by epoch
+        history = [epoch_rows[ep] for ep in sorted(epoch_rows.keys())]
+
+        # Calculate epochSeconds: diff of cumulative seconds only for consecutive epochs and nonnegative diff
+        for i in range(len(history)):
+            if i == 0:
+                history[i]["epochSeconds"] = None
+                continue
+            prev = history[i - 1]
+            curr = history[i]
+            if curr["epoch"] == prev["epoch"] + 1 and curr["seconds"] is not None and prev["seconds"] is not None:
+                diff = curr["seconds"] - prev["seconds"]
+                if diff >= 0.0:
+                    history[i]["epochSeconds"] = round(diff, 5)
+                else:
+                    # Timer reset or clock skew
+                    history[i]["epochSeconds"] = None
+            else:
+                history[i]["epochSeconds"] = None
 
         if len(history) > max_rows:
             history = history[-max_rows:]
