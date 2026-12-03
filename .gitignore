@@ -59,3 +59,4 @@ tmp/
 .agents/
 AGENTS.md
 CLAUDE.md
+*.docx
