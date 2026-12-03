@@ -35,7 +35,11 @@ export interface SampleViewerModalProps {
 /**
  * Safely format file name to avoid accidental double extension (e.g., id.jpg.jpg).
  */
-const formatFileName = (id: string | number): string => {
+const formatFileName = (id: string | number, src: string): string => {
+  const sourceName = src.split(/[?#]/)[0].split('/').pop();
+  if (sourceName && /\.(jpe?g|png|webp|bmp)$/i.test(sourceName)) {
+    return sourceName;
+  }
   const str = String(id);
   if (/\.(jpe?g|png|webp|bmp)$/i.test(str)) {
     return str;
@@ -328,7 +332,7 @@ export const SampleViewerModal: React.FC<SampleViewerModalProps> = ({
 
   if (!sample) return null;
 
-  const fileName = formatFileName(sample.id);
+  const fileName = formatFileName(sample.id, sample.src);
   const splitLabel = formatSplitLabel(sample.split);
   const splitClass = sample.split ? `svm-split-${sample.split.toLowerCase()}` : 'svm-split-default';
 
@@ -634,7 +638,7 @@ export const SampleViewerModal: React.FC<SampleViewerModalProps> = ({
               <div id={descId} className="svm-callout">
                 <Info size={18} className="svm-callout-icon" aria-hidden="true" />
                 <div className="svm-callout-content">
-                  <div className="svm-callout-title">Nhãn gốc SHWD</div>
+                  <div className="svm-callout-title">Nhãn đối chứng</div>
                   <p className="svm-callout-text">
                     Nhãn đối chứng từ dataset, không phải dự đoán YOLO.
                   </p>

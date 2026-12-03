@@ -121,6 +121,11 @@ export const MethodologyScreen: React.FC = () => {
         </p>
       </header>
 
+      <div className="method-lab__quick-summary" role="note">
+        <strong>Đọc nhanh:</strong> ảnh → chuẩn hóa → đặc trưng đa tầng → dự đoán hat/person → NMS → kết quả hiển thị.
+        Các bước dưới đây giải thích vai trò chính; chi tiết triển khai mở khi cần.
+      </div>
+
       {/* 2. 6-Stage Detection Flow: Connected, interactive, educational */}
       <section className="method-lab__panel method-lab__pipeline-section" aria-label="Quy trình nhận diện">
         <div className="method-lab__panel-header">

@@ -20,7 +20,7 @@ export const SplitDistributionChart: React.FC = () => {
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, fontSize: 12.5 }}>
           <span style={{ fontWeight: 600 }}>Phân bố số lượng hình ảnh ({DATASET_TOTALS.images.toLocaleString('vi-VN')} ảnh)</span>
-          <span className="mono" style={{ color: 'var(--text-muted)' }}>Tỷ lệ: 64% / 16% / 20%</span>
+          <span className="mono" style={{ color: 'var(--text-muted)' }}>Tỷ lệ: {trainImgPct}% / {valImgPct}% / {testImgPct}%</span>
         </div>
 
         {/* Stacked Bar */}
@@ -93,7 +93,7 @@ export const SplitDistributionChart: React.FC = () => {
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, fontSize: 12.5 }}>
           <span style={{ fontWeight: 600 }}>Phân bố số lượng Bounding Box ({DATASET_TOTALS.totalObjects.toLocaleString('vi-VN')} hộp)</span>
-          <span className="mono" style={{ color: 'var(--text-muted)' }}>Tỷ lệ: 63.7% / 16.0% / 20.3%</span>
+          <span className="mono" style={{ color: 'var(--text-muted)' }}>Tỷ lệ: {trainObjPct}% / {valObjPct}% / {testObjPct}%</span>
         </div>
 
         <div

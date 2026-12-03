@@ -1,6 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { getMetricDirection, canCompareSpeed } from '../utils/metricDelta';
-import { MetricDelta } from './MetricDelta';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import './evaluation-targets.css';
 import './research-display.css';
 
@@ -437,38 +435,59 @@ export function ConfusionMatrixView({
         </table>
       </div>
 
-      {run.artifacts && run.artifacts.length > 0 && (
-        <div className="et-artifacts-section">
-          <h5 className="et-artifacts-title">Tệp kết quả & Đồ thị ({modelLabel})</h5>
-          <div className="et-artifacts-grid">
-            {run.artifacts.map((art, aIdx) => {
-              if (!isSafeRelativeUrl(art.url)) return null;
-              const isImg = isImageUrl(art.url);
-              return (
-                <div key={aIdx} className="et-artifact-item">
-                  {isImg && (
+      {run.artifacts && run.artifacts.length > 0 && (() => {
+        const validArts = run.artifacts.filter((art) => isSafeRelativeUrl(art.url));
+        const imgArts = validArts.filter((art) => isImageUrl(art.url));
+        const fileArts = validArts.filter((art) => !isImageUrl(art.url));
+        if (validArts.length === 0) return null;
+
+        return (
+          <div className="et-artifacts-section">
+            <div className="et-artifacts-header">
+              <h5 className="et-artifacts-title">Tệp kết quả & Đồ thị ({modelLabel})</h5>
+              {fileArts.length > 0 && (
+                <div className="et-artifact-files">
+                  {fileArts.map((art, fIdx) => (
+                    <a
+                      key={fIdx}
+                      href={art.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="et-artifact-file-pill"
+                      title={`Mở ${art.label}`}
+                    >
+                      <span>{art.label}</span>
+                      <span aria-hidden="true">↗</span>
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+            {imgArts.length > 0 && (
+              <div className="et-artifacts-grid">
+                {imgArts.map((art, aIdx) => (
+                  <a
+                    key={aIdx}
+                    href={art.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="et-artifact-item"
+                    title={`Mở ảnh gốc: ${art.label}`}
+                  >
                     <img
                       src={art.url}
                       alt={art.label}
                       className="et-artifact-thumb"
                       loading="lazy"
                     />
-                  )}
-                  <a
-                    href={art.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="et-artifact-link"
-                    title={`Xem ${art.label}`}
-                  >
-                    {art.label}
+                    <span className="et-artifact-link">{art.label}</span>
                   </a>
-                </div>
-              );
-            })}
+                ))}
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }
@@ -479,21 +498,9 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
   const [error, setError] = useState<string | null>(null);
   const [fetchCounter, setFetchCounter] = useState<number>(0);
 
-  // Active comparison mode: 'two-models' (cross-model) vs 'before-after' (same-model)
-  const [mode, setMode] = useState<EvaluationMode>('two-models');
-
-  // Category filter: 'summary' (aggregate + nohelmet recall), 'per_class', 'operation', 'all'
-  const [category, setCategory] = useState<MetricCategory>('summary');
-
   // Run selections
-  const [selectedV8Id, setSelectedV8Id] = useState<string>('');
-  const [selectedV11Id, setSelectedV11Id] = useState<string>('');
-  const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
-
-  // Same-model selections
-  const [sameModelFamily, setSameModelFamily] = useState<'v8' | 'v11'>('v8');
-  const [sameModelPriorId, setSameModelPriorId] = useState<string>('');
-  const [sameModelCurrentId, setSameModelCurrentId] = useState<string>('');
+  const [selectedV8Id] = useState<string>('');
+  const [selectedV11Id] = useState<string>('');
 
   const handleRetry = useCallback(() => {
     setFetchCounter((c) => c + 1);
@@ -607,207 +614,6 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
   }, [v11List, selectedV11Id]);
 
   // Same-model runs
-  const sameModelRuns = useMemo(() => {
-    return sameModelFamily === 'v8' ? v8List : v11List;
-  }, [sameModelFamily, v8List, v11List]);
-
-  const sameModelLabel = sameModelFamily === 'v8' ? v8Label : v11Label;
-
-  const priorRun = useMemo(() => {
-    if (sameModelRuns.length === 0) return null;
-    if (sameModelPriorId) {
-      return sameModelRuns.find((r) => r.id === sameModelPriorId) || sameModelRuns[0];
-    }
-    return sameModelRuns[0];
-  }, [sameModelRuns, sameModelPriorId]);
-
-  const currentRun = useMemo(() => {
-    if (sameModelRuns.length === 0) return null;
-    if (sameModelCurrentId) {
-      return (
-        sameModelRuns.find((r) => r.id === sameModelCurrentId) ||
-        (sameModelRuns.length > 1 ? sameModelRuns[1] : sameModelRuns[0])
-      );
-    }
-    return sameModelRuns.length > 1 ? sameModelRuns[1] : sameModelRuns[0];
-  }, [sameModelRuns, sameModelCurrentId]);
-
-  const sameModelHardwareMatch = useMemo(() => {
-    return canCompareSpeed(priorRun?.metadata, currentRun?.metadata);
-  }, [priorRun, currentRun]);
-
-  const crossModelHardwareMatch = useMemo(() => {
-    return canCompareSpeed(activeV8Run?.metadata, activeV11Run?.metadata);
-  }, [activeV8Run, activeV11Run]);
-
-  // Row matches for same-model before/after
-  const sameModelMatchedRows = useMemo(() => {
-    if (!priorRun && !currentRun) return [];
-    const map = new Map<
-      string,
-      {
-        id: string;
-        label: string;
-        group: string;
-        target: string;
-        unit: MetricRow['unit'];
-        priorRow: MetricRow | null;
-        currentRow: MetricRow | null;
-      }
-    >();
-
-    if (priorRun?.rows) {
-      for (const r of priorRun.rows) {
-        map.set(r.id, {
-          id: r.id,
-          label: r.label,
-          group: r.group,
-          target: r.target,
-          unit: r.unit,
-          priorRow: r,
-          currentRow: null,
-        });
-      }
-    }
-
-    if (currentRun?.rows) {
-      for (const r of currentRun.rows) {
-        const exist = map.get(r.id);
-        if (exist) {
-          exist.currentRow = r;
-          if (!exist.target || exist.target === '—') exist.target = r.target;
-        } else {
-          map.set(r.id, {
-            id: r.id,
-            label: r.label,
-            group: r.group,
-            target: r.target,
-            unit: r.unit,
-            priorRow: null,
-            currentRow: r,
-          });
-        }
-      }
-    }
-
-    return Array.from(map.values())
-      .filter((row) => matchesCategory(row.id, row.label, row.group, row.unit, category))
-      .sort((a, b) => {
-        const pA = getRowPriority(a.id, a.label);
-        const pB = getRowPriority(b.id, b.label);
-        if (pA !== pB) return pA - pB;
-        return a.label.localeCompare(b.label, 'vi');
-      });
-  }, [priorRun, currentRun, category]);
-
-  // Grouped rows for cross-model
-  const groupedTableData = useMemo(() => {
-    const rowMap = new Map<
-      string,
-      {
-        id: string;
-        label: string;
-        group: string;
-        target: string;
-        unit: MetricRow['unit'];
-        v8Row: MetricRow | null;
-        v11Row: MetricRow | null;
-      }
-    >();
-
-    if (activeV8Run?.rows) {
-      for (const r of activeV8Run.rows) {
-        rowMap.set(r.id, {
-          id: r.id,
-          label: r.label,
-          group: r.group,
-          target: r.target,
-          unit: r.unit,
-          v8Row: r,
-          v11Row: null,
-        });
-      }
-    }
-
-    if (activeV11Run?.rows) {
-      for (const r of activeV11Run.rows) {
-        const existing = rowMap.get(r.id);
-        if (existing) {
-          existing.v11Row = r;
-          if (!existing.target || existing.target === '—') existing.target = r.target;
-          if (!existing.label) existing.label = r.label;
-          if (r.unit) existing.unit = r.unit;
-        } else {
-          rowMap.set(r.id, {
-            id: r.id,
-            label: r.label,
-            group: r.group,
-            target: r.target,
-            unit: r.unit,
-            v8Row: null,
-            v11Row: r,
-          });
-        }
-      }
-    }
-
-    const filteredRows = Array.from(rowMap.values()).filter((r) =>
-      matchesCategory(r.id, r.label, r.group, r.unit, category)
-    );
-
-    const groupMap = new Map<string, typeof filteredRows>();
-    for (const r of filteredRows) {
-      const gName = r.group || 'Chỉ số chung';
-      if (!groupMap.has(gName)) {
-        groupMap.set(gName, []);
-      }
-      groupMap.get(gName)!.push(r);
-    }
-
-    const groups: {
-      name: string;
-      hasPriority: boolean;
-      rows: typeof filteredRows;
-    }[] = [];
-
-    const groupTitleMap: Record<string, string> = {
-      per_class: 'Theo từng lớp',
-      general: 'Tổng hợp',
-      test: 'Kiểm thử',
-      operation: 'Vận hành',
-    };
-
-    for (const [name, rows] of groupMap.entries()) {
-      const sorted = [...rows].sort((a, b) => {
-        const pA = getRowPriority(a.id, a.label);
-        const pB = getRowPriority(b.id, b.label);
-        if (pA !== pB) return pA - pB;
-        return a.label.localeCompare(b.label, 'vi');
-      });
-      const hasPriority = sorted.some((r) => getRowPriority(r.id, r.label) === 0);
-      groups.push({
-        name: groupTitleMap[name] || name,
-        rows: sorted,
-        hasPriority,
-      });
-    }
-
-    groups.sort((a, b) => {
-      if (a.hasPriority && !b.hasPriority) return -1;
-      if (!a.hasPriority && b.hasPriority) return 1;
-      return a.name.localeCompare(b.name, 'vi');
-    });
-
-    return groups;
-  }, [activeV8Run, activeV11Run, category]);
-
-  const toggleRow = (id: string) => {
-    setExpandedRows((prev) => ({
-      ...prev,
-      [id]: !prev[id],
-    }));
-  };
-
   const safeReports = useMemo(() => {
     if (!apiData || !Array.isArray(apiData.reports)) return [];
     return apiData.reports.filter((r) => isSafeRelativeUrl(r.url));
@@ -836,8 +642,8 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
             />
           </svg>
           <p className="et-state-text">{error}</p>
-          <button type="button" className="et-button et-refresh-button" onClick={handleRetry}>
-            Thử lại
+          <button type="button" className="et-button et-refresh-button" onClick={handleRetry} disabled={isLoading}>
+            <span className={isLoading ? 'et-refresh-icon et-spin' : 'et-refresh-icon'} aria-hidden="true">↻</span> Thử lại
           </button>
         </div>
       </div>
@@ -852,16 +658,16 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
             <h2 className="et-title">Đánh giá chất lượng chuẩn hóa</h2>
             <span className="et-badge">Tập: {split.toUpperCase()}</span>
           </div>
-          <button type="button" className="et-button et-refresh-button" onClick={handleRetry}>
-            Làm mới
+          <button type="button" className="et-button et-refresh-button" onClick={handleRetry} disabled={isLoading}>
+            <span className={isLoading ? 'et-refresh-icon et-spin' : 'et-refresh-icon'} aria-hidden="true">↻</span> Làm mới
           </button>
         </div>
         <div className="et-state-card">
           <p className="et-state-text">
             Không tìm thấy lượt chạy đánh giá chuẩn hóa nào cho tập dữ liệu <strong>{split}</strong>.
           </p>
-          <button type="button" className="et-button et-refresh-button" onClick={handleRetry}>
-            Tải lại dữ liệu
+          <button type="button" className="et-button et-refresh-button" onClick={handleRetry} disabled={isLoading}>
+            <span className={isLoading ? 'et-refresh-icon et-spin' : 'et-refresh-icon'} aria-hidden="true">↻</span> Tải lại dữ liệu
           </button>
         </div>
       </div>
@@ -869,518 +675,15 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
   }
 
   return (
-    <div className="et-container">
-      {/* 1. Header with Mode Selector & Refresh */}
-      <header className="et-header">
-        <div className="et-header-left">
-          <h2 className="et-title">Kết quả đánh giá</h2>
-          <span className="et-badge">Tập: {split.toUpperCase()}</span>
-          <span className="rd-tag">Biến thể Nano (n)</span>
-        </div>
-        <div className="et-header-right">
-          {apiData.generatedAt && (
-            <span className="et-generated-time" title={apiData.generatedAt}>
-              Đo: {new Date(apiData.generatedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
-            </span>
-          )}
-          <button
-            type="button"
-            className="et-refresh-button"
-            onClick={handleRetry}
-            title="Tải lại dữ liệu mới nhất"
-          >
-            <svg className="et-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-              <path
-                fillRule="evenodd"
-                d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z"
-                clipRule="evenodd"
-              />
-            </svg>
-            <span>Làm mới</span>
-          </button>
-        </div>
-      </header>
-
-      {/* 2. Controls Toolbar: Comparison Mode + Category Filter */}
-      <div className="et-toolbar-card">
-        <div className="et-toolbar-row">
-          {/* Mode Buttons */}
-          <div className="et-control-group">
-            <span className="et-control-label">Chế độ đối chuẩn:</span>
-            <div className="rd-segmented-bar" role="group" aria-label="Chọn chế độ đối chuẩn">
-              <button
-                type="button"
-                className={`rd-segmented-btn ${mode === 'two-models' ? 'is-active' : ''}`}
-                aria-pressed={mode === 'two-models'}
-                onClick={() => setMode('two-models')}
-              >
-                Hai mô hình ({v11Label} vs {v8Label})
-              </button>
-              <button
-                type="button"
-                className={`rd-segmented-btn ${mode === 'before-after' ? 'is-active' : ''}`}
-                aria-pressed={mode === 'before-after'}
-                onClick={() => setMode('before-after')}
-              >
-                Trước / sau (Cùng mô hình)
-              </button>
-            </div>
-          </div>
-
-          {/* Metric Category Filter */}
-          <div className="et-control-group">
-            <span className="et-control-label">Nhóm chỉ số:</span>
-            <div className="rd-segmented-bar" role="group" aria-label="Lọc nhóm chỉ số">
-              {(
-                [
-                  { id: 'summary', label: 'Tổng quan' },
-                  { id: 'per_class', label: 'Từng lớp' },
-                  { id: 'operation', label: 'Vận hành & Kiểm thử' },
-                  { id: 'all', label: 'Tất cả (21)' },
-                ] as const
-              ).map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  className={`rd-segmented-btn ${category === cat.id ? 'is-active' : ''}`}
-                  aria-pressed={category === cat.id}
-                  onClick={() => setCategory(cat.id)}
-                >
-                  {cat.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Mode-Specific Scope Bar */}
-        {mode === 'two-models' ? (
-          <div className="et-mode-scope-bar">
-            <div className="et-scope-item">
-              <span className="et-scope-label">{v8Label} (Mốc):</span>
-              {v8List.length > 1 ? (
-                <select
-                  className="rd-select"
-                  value={activeV8Run?.id || ''}
-                  onChange={(e) => setSelectedV8Id(e.target.value)}
-                  aria-label={`Chọn lượt chạy ${v8Label}`}
-                >
-                  {v8List.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.id} ({r.model})
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <span className="rd-tag">{activeV8Run ? activeV8Run.id : 'Chưa có'}</span>
-              )}
-              {activeV8Run && (
-                <span className="et-mini-meta">
-                  {activeV8Run.metadata?.hardware || 'Phần cứng —'} &middot; {activeV8Run.summary.pass}/{activeV8Run.summary.total} đạt
-                </span>
-              )}
-            </div>
-
-            <div className="et-scope-item">
-              <span className="et-scope-label">{v11Label} (So sánh):</span>
-              {v11List.length > 1 ? (
-                <select
-                  className="rd-select"
-                  value={activeV11Run?.id || ''}
-                  onChange={(e) => setSelectedV11Id(e.target.value)}
-                  aria-label={`Chọn lượt chạy ${v11Label}`}
-                >
-                  {v11List.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.id} ({r.model})
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <span className="rd-tag">{activeV11Run ? activeV11Run.id : 'Chưa có'}</span>
-              )}
-              {activeV11Run && (
-                <span className="et-mini-meta">
-                  {activeV11Run.metadata?.hardware || 'Phần cứng —'} &middot; {activeV11Run.summary.pass}/{activeV11Run.summary.total} đạt
-                </span>
-              )}
-            </div>
-
-            {!crossModelHardwareMatch && (
-              <div className="et-condition-note">
-                <span className="md-badge md-suppressed">Khác điều kiện</span>
-                <span>Phần cứng hoặc phương pháp đo khác nhau. Chỉ số tốc độ không tính chênh lệch trực tiếp.</span>
-              </div>
-            )}
-          </div>
-        ) : (
-          /* Mode: Before / After */
-          <div className="et-mode-scope-bar">
-            <div className="et-scope-item">
-              <span className="et-scope-label">Dòng mô hình:</span>
-              <div className="rd-segmented-bar" role="group" aria-label="Chọn dòng mô hình">
-                <button
-                  type="button"
-                  className={`rd-segmented-btn ${sameModelFamily === 'v8' ? 'is-active' : ''}`}
-                  aria-pressed={sameModelFamily === 'v8'}
-                  onClick={() => setSameModelFamily('v8')}
-                >
-                  {v8Label} ({v8List.length} run)
-                </button>
-                <button
-                  type="button"
-                  className={`rd-segmented-btn ${sameModelFamily === 'v11' ? 'is-active' : ''}`}
-                  aria-pressed={sameModelFamily === 'v11'}
-                  onClick={() => setSameModelFamily('v11')}
-                >
-                  {v11Label} ({v11List.length} run)
-                </button>
-              </div>
-            </div>
-
-            <div className="et-scope-item">
-              <span className="et-scope-label">Trước · Mốc tham chiếu:</span>
-              <select
-                className="rd-select"
-                value={priorRun?.id || ''}
-                onChange={(e) => setSameModelPriorId(e.target.value)}
-                aria-label="Chọn lượt đo Trước hoặc Baseline"
-              >
-                {sameModelRuns.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.id} ({r.trainedEpochs !== undefined ? `${r.trainedEpochs} ep` : 'ep —'}) &middot; {r.metadata?.hardware || 'Hardware —'}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="et-scope-item">
-              <span className="et-scope-label">Sau · Lượt đối chiếu:</span>
-              <select
-                className="rd-select"
-                value={currentRun?.id || ''}
-                onChange={(e) => setSameModelCurrentId(e.target.value)}
-                aria-label="Chọn lượt đo Sau"
-              >
-                {sameModelRuns.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.id} ({r.trainedEpochs !== undefined ? `${r.trainedEpochs} ep` : 'ep —'}) &middot; {r.metadata?.hardware || 'Hardware —'}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <p className="et-sm-explainer">
-              Đối chiếu hai lượt đo cùng dòng trên cùng tập dữ liệu. Số epoch học thêm không suy ra thứ tự thời gian.
-            </p>
-
-            {!sameModelHardwareMatch && (
-              <div className="et-condition-note">
-                <span className="md-badge md-suppressed">Khác điều kiện</span>
-                <span>Phần cứng khác nhau ({priorRun?.metadata?.hardware || '—'} vs {currentRun?.metadata?.hardware || '—'}). Không so tốc độ trực tiếp.</span>
-              </div>
-            )}
-          </div>
-        )}
+    <div className="et-container" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div className="et-confusion-grid">
+        {activeV8Run && <ConfusionMatrixView run={activeV8Run} modelLabel={v8Label} />}
+        {activeV11Run && <ConfusionMatrixView run={activeV11Run} modelLabel={v11Label} />}
       </div>
 
-      {/* 3. ONLY THE ACTIVE COMPARISON TABLE IS RENDERED */}
-      {mode === 'two-models' ? (
-        /* TABLE A: Cross-Model Comparison Table */
-        <section className="rd-table-container" aria-label="Bảng đối chuẩn hai mô hình">
-          <table className="rd-table et-styled-table">
-            <thead>
-              <tr>
-                <th scope="col" className="rd-sticky-col et-col-metric">
-                  Chỉ số & Nhóm đánh giá
-                </th>
-                <th scope="col" className="et-col-target">
-                  Mục tiêu
-                </th>
-                <th scope="col" className="et-col-val" title={activeV8Run?.id}>
-                  {v8Label}
-                </th>
-                <th scope="col" className="et-col-val" title={activeV11Run?.id}>
-                  {v11Label}
-                </th>
-                <th scope="col" className="et-col-delta">
-                  Chênh lệch ({v11Label} so với {v8Label})
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {groupedTableData.length === 0 ? (
-                <tr>
-                  <td colSpan={5} style={{ textAlign: 'center', padding: '2rem' }}>
-                    Không có chỉ số nào phù hợp với bộ lọc &quot;{category}&quot; cho hai mô hình đã chọn.
-                  </td>
-                </tr>
-              ) : (
-                groupedTableData.map((group) => (
-                  <React.Fragment key={group.name}>
-                    {groupedTableData.length > 1 && (
-                      <tr className="et-group-header-row">
-                        <th scope="rowgroup" colSpan={5}>
-                          {group.name}
-                        </th>
-                      </tr>
-                    )}
-                    {group.rows.map((item) => {
-                      const isExpanded = Boolean(expandedRows[item.id]);
-                      const isPriority = isNoHelmetRecall(item.id, item.label);
-                      const v8Val = item.v8Row?.value ?? null;
-                      const v11Val = item.v11Row?.value ?? null;
-                      const unit = item.v11Row?.unit || item.v8Row?.unit || 'percent';
-                      const isSpeed =
-                        unit === 'ms' ||
-                        unit === 'fps' ||
-                        item.id.includes('latency') ||
-                        item.id.includes('fps');
-                      const dir = getMetricDirection(item.id);
-                      const deltaUnit = unit === 'ms' ? 'ms' : unit === 'fps' ? 'fps' : 'rate';
-
-                      return (
-                        <React.Fragment key={item.id}>
-                          <tr className="et-row">
-                            <th scope="row" className="rd-sticky-col">
-                              <div className="et-metric-cell">
-                                <span className={`et-metric-name ${isPriority ? 'et-metric-priority' : ''}`}>
-                                  {item.label}
-                                  {isPriority && <span className="et-priority-badge">Ưu tiên an toàn</span>}
-                                </span>
-                                <button
-                                  type="button"
-                                  className="et-toggle-button"
-                                  aria-expanded={isExpanded}
-                                  aria-label={`Chi tiết chỉ số ${item.label}`}
-                                  title={isExpanded ? 'Thu gọn chi tiết' : 'Xem chi tiết'}
-                                  onClick={() => toggleRow(item.id)}
-                                >
-                                  <svg
-                                    className="et-icon"
-                                    viewBox="0 0 20 20"
-                                    fill="currentColor"
-                                    style={{
-                                      transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
-                                    }}
-                                    aria-hidden="true"
-                                  >
-                                    <path
-                                      fillRule="evenodd"
-                                      d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
-                                      clipRule="evenodd"
-                                    />
-                                  </svg>
-                                </button>
-                              </div>
-                            </th>
-                            <td className="et-target-cell">{item.target}</td>
-                            <td>
-                              <div className="et-val-cell">
-                                <span className="et-val-num">
-                                  {formatMetricValue(v8Val, item.v8Row?.unit || 'percent')}
-                                </span>
-                                <StatusBadge status={item.v8Row ? item.v8Row.status : 'missing'} />
-                              </div>
-                            </td>
-                            <td>
-                              <div className="et-val-cell">
-                                <span className="et-val-num">
-                                  {formatMetricValue(v11Val, item.v11Row?.unit || 'percent')}
-                                </span>
-                                <StatusBadge status={item.v11Row ? item.v11Row.status : 'missing'} />
-                              </div>
-                            </td>
-                            <td>
-                              <div className="et-delta-cell">
-                                <MetricDelta
-                                  current={v11Val}
-                                  previous={v8Val}
-                                  direction={dir}
-                                  unit={deltaUnit}
-                                  metricId={item.id}
-                                  suppressDelta={isSpeed && !crossModelHardwareMatch}
-                                  suppressReason="khác/chưa rõ điều kiện, chỉ tham khảo"
-                                  referenceLabel={`so với ${v8Label}`}
-                                  showLabel={false}
-                                />
-                              </div>
-                            </td>
-                          </tr>
-                          {isExpanded && (
-                            <tr className="et-row-expanded">
-                              <td colSpan={5}>
-                                <div className="et-detail-content">
-                                  {item.v8Row?.detail && (
-                                    <div className="et-detail-item">
-                                      <span className="et-detail-label">Ghi chú {v8Label}:</span>
-                                      <span>{item.v8Row.detail}</span>
-                                    </div>
-                                  )}
-                                  {item.v11Row?.detail && item.v11Row.detail !== item.v8Row?.detail && (
-                                    <div className="et-detail-item">
-                                      <span className="et-detail-label">Ghi chú {v11Label}:</span>
-                                      <span>{item.v11Row.detail}</span>
-                                    </div>
-                                  )}
-                                  {!item.v8Row?.detail && !item.v11Row?.detail && (
-                                    <div className="et-detail-item">
-                                      <span className="et-detail-label">Thông tin:</span>
-                                      <span>Mục tiêu quy định: {item.target}. Không có ghi chú bổ sung.</span>
-                                    </div>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
-                          )}
-                        </React.Fragment>
-                      );
-                    })}
-                  </React.Fragment>
-                ))
-              )}
-            </tbody>
-          </table>
-        </section>
-      ) : !priorRun || !currentRun || priorRun.id === currentRun.id ? (
-        <p className="rd-run-context" role="status">Cần chọn hai lượt đo khác nhau của cùng mô hình và cùng tập dữ liệu để so sánh trước/sau.</p>
-      ) : (
-        /* TABLE B: Same-Model Before/After Comparison Table */
-        <section className="rd-table-container" aria-label="Bảng đối chuẩn trước/sau cùng mô hình">
-          <table className="rd-table et-styled-table">
-            <thead>
-              <tr>
-                <th scope="col" className="rd-sticky-col et-col-metric">
-                  Chỉ số đo lường ({sameModelLabel})
-                </th>
-                <th scope="col" className="et-col-target">
-                  Mục tiêu
-                </th>
-                <th scope="col" className="et-col-val">
-                  Trước: {priorRun?.id ? priorRun.id : '—'}
-                </th>
-                <th scope="col" className="et-col-val">
-                  Sau: {currentRun?.id ? currentRun.id : '—'}
-                </th>
-                <th scope="col" className="et-col-delta">
-                  Chênh lệch (Sau so với Trước)
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {sameModelMatchedRows.length === 0 ? (
-                <tr>
-                  <td colSpan={5} style={{ textAlign: 'center', padding: '2rem' }}>
-                    Chưa có đủ dữ liệu chỉ số cho cặp lượt chạy đã chọn trong nhóm &quot;{category}&quot;.
-                  </td>
-                </tr>
-              ) : (
-                sameModelMatchedRows.map((row) => {
-                  const priorVal = row.priorRow?.value ?? null;
-                  const currVal = row.currentRow?.value ?? null;
-                  const unit = row.currentRow?.unit || row.priorRow?.unit || 'percent';
-                  const isSpeed =
-                    unit === 'ms' ||
-                    unit === 'fps' ||
-                    row.id.includes('latency') ||
-                    row.id.includes('fps');
-                  const dir = getMetricDirection(row.id);
-                  const deltaUnit = unit === 'ms' ? 'ms' : unit === 'fps' ? 'fps' : 'rate';
-                  const isPriority = isNoHelmetRecall(row.id, row.label);
-
-                  return (
-                    <tr key={row.id}>
-                      <th scope="row" className="rd-sticky-col">
-                        <span className={`et-metric-name ${isPriority ? 'et-metric-priority' : ''}`}>
-                          {row.label}
-                          {isPriority && <span className="et-priority-badge">Ưu tiên an toàn</span>}
-                        </span>
-                      </th>
-                      <td className="et-target-cell">{row.target}</td>
-                      <td>
-                        <div className="et-val-cell">
-                          <span className="et-val-num">{formatMetricValue(priorVal, unit)}</span>
-                          <StatusBadge status={row.priorRow ? row.priorRow.status : 'missing'} />
-                        </div>
-                      </td>
-                      <td>
-                        <div className="et-val-cell">
-                          <span className="et-val-num">{formatMetricValue(currVal, unit)}</span>
-                          <StatusBadge status={row.currentRow ? row.currentRow.status : 'missing'} />
-                        </div>
-                      </td>
-                      <td>
-                        <div className="et-delta-cell">
-                          <MetricDelta
-                            current={currVal}
-                            previous={priorVal}
-                            direction={dir}
-                            unit={deltaUnit}
-                            metricId={row.id}
-                            suppressDelta={isSpeed && !sameModelHardwareMatch}
-                            suppressReason="khác/chưa rõ điều kiện, chỉ tham khảo"
-                            referenceLabel="so với lượt trước"
-                            showLabel={false}
-                          />
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </section>
-      )}
-
-      <details className="et-details-card">
-        <summary className="et-details-summary">Thông tin lượt đo đang chọn</summary>
-        <div className="et-details-body">
-          {(mode === 'two-models' ? [activeV8Run, activeV11Run] : [priorRun, currentRun]).filter((run): run is QualityRun => Boolean(run)).map((run, index) => (
-            <article key={`${run.id}-${index}`} className="rd-run-context">
-              <strong>{run.model} · {run.split.toUpperCase()} · {run.id}</strong>
-              <p>{run.trainedEpochs ?? '—'} epoch · {run.metadata?.scope || 'Chưa có thông tin phạm vi'}</p>
-              <p>{run.metadata?.hardware || 'Chưa rõ phần cứng'}</p>
-              <p>SHA-256: {run.checkpointSha256 || '—'}</p>
-              <p>{run.summary.pass} đạt · {run.summary.fail} chưa đạt · {run.summary.missing} chưa đo · {run.summary.accepted ? 'Đạt toàn bộ mục tiêu' : 'Chưa đạt toàn bộ mục tiêu'}</p>
-            </article>
-          ))}
-        </div>
-      </details>
-      {/* 4. Secondary Collapsible: Confusion Matrix & Visual Artifacts */}
-      {((mode === 'two-models' && (activeV8Run?.confusion || activeV11Run?.confusion)) ||
-        (mode === 'before-after' && (priorRun?.confusion || currentRun?.confusion))) && (
-        <details className="et-details-card">
-          <summary className="et-details-summary">
-            <span>Ma trận nhầm lẫn (Confusion Matrix) & Đồ thị phân tích</span>
-            <span style={{ fontSize: '0.8rem', color: 'var(--et-text-muted)' }}>
-              (Nhấp để xem/thu gọn)
-            </span>
-          </summary>
-          <div className="et-details-body">
-            <div className="et-confusion-grid">
-              {mode === 'two-models' ? (
-                <>
-                  {activeV8Run && <ConfusionMatrixView run={activeV8Run} modelLabel={v8Label} />}
-                  {activeV11Run && <ConfusionMatrixView run={activeV11Run} modelLabel={v11Label} />}
-                </>
-              ) : (
-                <>
-                  {priorRun && <ConfusionMatrixView run={priorRun} modelLabel={`Trước (${priorRun.id})`} />}
-                  {currentRun && <ConfusionMatrixView run={currentRun} modelLabel={`Sau (${currentRun.id})`} />}
-                </>
-              )}
-            </div>
-          </div>
-        </details>
-      )}
-
-      {/* 5. Reports Section */}
       {safeReports.length > 0 && (
-        <section className="et-reports-section" aria-labelledby="et-reports-title">
-          <h3 id="et-reports-title" className="et-reports-title">
-            Báo cáo đầy đủ · Tất cả lượt đo
-          </h3>
+        <div className="et-reports-section">
+          <h3 className="et-reports-title">Tải báo cáo đánh giá</h3>
           <div className="et-reports-list">
             {safeReports.map((report, idx) => (
               <a
@@ -1390,37 +693,12 @@ export function EvaluationTargets({ split }: EvaluationTargetsProps) {
                 className="et-report-button"
                 title={`Tải xuống ${report.label}`}
               >
-                <svg
-                  className="et-icon"
-                  viewBox="0 0 20 20"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z"
-                    clipRule="evenodd"
-                  />
-                </svg>
                 <span>{report.label}</span>
               </a>
             ))}
           </div>
-        </section>
+        </div>
       )}
-
-      {/* 6. Disclaimers & Notes Disclosure */}
-      <details className="et-disclaimers-section">
-        <summary className="et-disclaimer-title">Phương pháp đo và giới hạn nghiên cứu</summary>
-        <p className="et-disclaimer-item">{apiData.targetNote}</p>
-        <ul className="et-disclaimer-list">
-          {(apiData.limitations || []).slice(0, 12).map((text, index) => (
-            <li className="et-disclaimer-item" key={index}>
-              {text}
-            </li>
-          ))}
-        </ul>
-      </details>
     </div>
   );
 }

@@ -1,0 +1,751 @@
+{
+  "version": 1,
+  "publishedAt": "2026-11-04T07:30:33.189930+00:00",
+  "target": 0.93,
+  "cohorts": [
+    {
+      "id": "known-conf20",
+      "label": "Ảnh lỗi cũ · conf 0.20",
+      "scope": "known-regression-partial",
+      "measuredAt": "2026-11-04T07:01:21.738278+00:00",
+      "images": 2,
+      "heads": 16,
+      "confidence": 0.2,
+      "annotationNote": "Chấm các vùng đầu và vùng âm tính được đối chiếu thủ công, IoU ≥ 0,30; nhãn một phần, không tính Precision/Recall toàn ảnh. Ảnh không dùng train/val/test.",
+      "models": [
+        {
+          "id": "yolov8",
+          "label": "YOLOv8",
+          "metrics": {
+            "precision": null,
+            "recall": null,
+            "hatPrecision": null,
+            "hatRecall": null,
+            "noHelmetPrecision": null,
+            "noHelmetRecall": null,
+            "matchedHeads": 9,
+            "correctClasses": 5,
+            "missedHeads": 7,
+            "falseHardhat": null,
+            "latencyMs": null
+          },
+          "cases": [
+            {
+              "id": "two-white-hardhats",
+              "label": "Hai mũ trắng",
+              "heads": 2,
+              "matchedHeads": 2,
+              "correctClasses": 2,
+              "negativeHits": 0
+            },
+            {
+              "id": "distant-workers",
+              "label": "Công trường · đầu ở xa",
+              "heads": 14,
+              "matchedHeads": 7,
+              "correctClasses": 3,
+              "negativeHits": 0
+            }
+          ]
+        },
+        {
+          "id": "yolo11",
+          "label": "YOLO11",
+          "metrics": {
+            "precision": null,
+            "recall": null,
+            "hatPrecision": null,
+            "hatRecall": null,
+            "noHelmetPrecision": null,
+            "noHelmetRecall": null,
+            "matchedHeads": 9,
+            "correctClasses": 6,
+            "missedHeads": 7,
+            "falseHardhat": null,
+            "latencyMs": null
+          },
+          "cases": [
+            {
+              "id": "two-white-hardhats",
+              "label": "Hai mũ trắng",
+              "heads": 2,
+              "matchedHeads": 2,
+              "correctClasses": 2,
+              "negativeHits": 0
+            },
+            {
+              "id": "distant-workers",
+              "label": "Công trường · đầu ở xa",
+              "heads": 14,
+              "matchedHeads": 7,
+              "correctClasses": 4,
+              "negativeHits": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "known-conf35",
+      "label": "Ảnh lỗi cũ · conf 0.35",
+      "scope": "known-regression-partial",
+      "measuredAt": "2026-11-04T07:01:21.738278+00:00",
+      "images": 2,
+      "heads": 16,
+      "confidence": 0.35,
+      "annotationNote": "Chấm các vùng đầu và vùng âm tính được đối chiếu thủ công, IoU ≥ 0,30; nhãn một phần, không tính Precision/Recall toàn ảnh. Ảnh không dùng train/val/test.",
+      "models": [
+        {
+          "id": "yolov8",
+          "label": "YOLOv8",
+          "metrics": {
+            "precision": null,
+            "recall": null,
+            "hatPrecision": null,
+            "hatRecall": null,
+            "noHelmetPrecision": null,
+            "noHelmetRecall": null,
+            "matchedHeads": 9,
+            "correctClasses": 7,
+            "missedHeads": 7,
+            "falseHardhat": null,
+            "latencyMs": null
+          },
+          "cases": [
+            {
+              "id": "two-white-hardhats",
+              "label": "Hai mũ trắng",
+              "heads": 2,
+              "matchedHeads": 2,
+              "correctClasses": 2,
+              "negativeHits": 0
+            },
+            {
+              "id": "distant-workers",
+              "label": "Công trường · đầu ở xa",
+              "heads": 14,
+              "matchedHeads": 7,
+              "correctClasses": 5,
+              "negativeHits": 0
+            }
+          ]
+        },
+        {
+          "id": "yolo11",
+          "label": "YOLO11",
+          "metrics": {
+            "precision": null,
+            "recall": null,
+            "hatPrecision": null,
+            "hatRecall": null,
+            "noHelmetPrecision": null,
+            "noHelmetRecall": null,
+            "matchedHeads": 6,
+            "correctClasses": 6,
+            "missedHeads": 10,
+            "falseHardhat": null,
+            "latencyMs": null
+          },
+          "cases": [
+            {
+              "id": "two-white-hardhats",
+              "label": "Hai mũ trắng",
+              "heads": 2,
+              "matchedHeads": 2,
+              "correctClasses": 2,
+              "negativeHits": 0
+            },
+            {
+              "id": "distant-workers",
+              "label": "Công trường · đầu ở xa",
+              "heads": 14,
+              "matchedHeads": 4,
+              "correctClasses": 4,
+              "negativeHits": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mixed-crowded",
+      "label": "Đông người · mũ và không mũ",
+      "scope": "held-out-test-subset",
+      "measuredAt": "2026-11-04T07:00:52Z",
+      "images": 16,
+      "heads": 437,
+      "confidence": 0.2,
+      "annotationNote": "Tập TEST giữ lại; có cả hai lớp, không dùng tinh chỉnh hay chọn checkpoint.",
+      "models": [
+        {
+          "id": "yolov8",
+          "label": "YOLOv8",
+          "metrics": {
+            "precision": 0.7322175732217573,
+            "recall": 0.8009153318077803,
+            "localizationPrecision": 0.8096,
+            "localizationRecall": 0.8856,
+            "hatPrecision": 0.8814589665653495,
+            "hatRecall": 0.830945558739255,
+            "noHelmetPrecision": 0.40268456375838924,
+            "noHelmetRecall": 0.6818181818181818,
+            "matchedHeads": 387,
+            "correctClasses": 350,
+            "missedHeads": 50,
+            "falseHardhat": 39,
+            "latencyMs": null
+          },
+          "cases": [
+            {
+              "id": "000019",
+              "label": "000019",
+              "heads": 61,
+              "matchedHeads": 58,
+              "correctClasses": 56,
+              "negativeHits": 10
+            },
+            {
+              "id": "000194",
+              "label": "000194",
+              "heads": 43,
+              "matchedHeads": 26,
+              "correctClasses": 24,
+              "negativeHits": 1
+            },
+            {
+              "id": "gdut_00814",
+              "label": "gdut_00814",
+              "heads": 34,
+              "matchedHeads": 32,
+              "correctClasses": 29,
+              "negativeHits": 1
+            },
+            {
+              "id": "gdut_01998",
+              "label": "gdut_01998",
+              "heads": 39,
+              "matchedHeads": 38,
+              "correctClasses": 35,
+              "negativeHits": 1
+            },
+            {
+              "id": "001392",
+              "label": "001392",
+              "heads": 28,
+              "matchedHeads": 23,
+              "correctClasses": 22,
+              "negativeHits": 2
+            },
+            {
+              "id": "gdut_02027",
+              "label": "gdut_02027",
+              "heads": 26,
+              "matchedHeads": 23,
+              "correctClasses": 22,
+              "negativeHits": 11
+            },
+            {
+              "id": "001174",
+              "label": "001174",
+              "heads": 23,
+              "matchedHeads": 21,
+              "correctClasses": 20,
+              "negativeHits": 0
+            },
+            {
+              "id": "000221",
+              "label": "000221",
+              "heads": 21,
+              "matchedHeads": 21,
+              "correctClasses": 14,
+              "negativeHits": 1
+            },
+            {
+              "id": "gdut_01381",
+              "label": "gdut_01381",
+              "heads": 19,
+              "matchedHeads": 19,
+              "correctClasses": 18,
+              "negativeHits": 0
+            },
+            {
+              "id": "gdut_00137",
+              "label": "gdut_00137",
+              "heads": 21,
+              "matchedHeads": 21,
+              "correctClasses": 21,
+              "negativeHits": 1
+            },
+            {
+              "id": "001134",
+              "label": "001134",
+              "heads": 21,
+              "matchedHeads": 20,
+              "correctClasses": 20,
+              "negativeHits": 2
+            },
+            {
+              "id": "gdut_01138",
+              "label": "gdut_01138",
+              "heads": 20,
+              "matchedHeads": 20,
+              "correctClasses": 20,
+              "negativeHits": 1
+            },
+            {
+              "id": "part2_000258",
+              "label": "part2_000258",
+              "heads": 27,
+              "matchedHeads": 13,
+              "correctClasses": 10,
+              "negativeHits": 0
+            },
+            {
+              "id": "gdut_00770",
+              "label": "gdut_00770",
+              "heads": 17,
+              "matchedHeads": 17,
+              "correctClasses": 5,
+              "negativeHits": 1
+            },
+            {
+              "id": "gdut_01485",
+              "label": "gdut_01485",
+              "heads": 18,
+              "matchedHeads": 17,
+              "correctClasses": 17,
+              "negativeHits": 0
+            },
+            {
+              "id": "000311",
+              "label": "000311",
+              "heads": 19,
+              "matchedHeads": 18,
+              "correctClasses": 17,
+              "negativeHits": 7
+            }
+          ]
+        },
+        {
+          "id": "yolo11",
+          "label": "YOLO11",
+          "metrics": {
+            "precision": 0.7170212765957447,
+            "recall": 0.7711670480549199,
+            "localizationPrecision": 0.8085,
+            "localizationRecall": 0.8696,
+            "hatPrecision": 0.877742946708464,
+            "hatRecall": 0.8022922636103151,
+            "noHelmetPrecision": 0.37748344370860926,
+            "noHelmetRecall": 0.6477272727272727,
+            "matchedHeads": 380,
+            "correctClasses": 337,
+            "missedHeads": 57,
+            "falseHardhat": 39,
+            "latencyMs": null
+          },
+          "cases": [
+            {
+              "id": "000019",
+              "label": "000019",
+              "heads": 61,
+              "matchedHeads": 51,
+              "correctClasses": 47,
+              "negativeHits": 12
+            },
+            {
+              "id": "000194",
+              "label": "000194",
+              "heads": 43,
+              "matchedHeads": 30,
+              "correctClasses": 26,
+              "negativeHits": 0
+            },
+            {
+              "id": "gdut_00814",
+              "label": "gdut_00814",
+              "heads": 34,
+              "matchedHeads": 31,
+              "correctClasses": 27,
+              "negativeHits": 1
+            },
+            {
+              "id": "gdut_01998",
+              "label": "gdut_01998",
+              "heads": 39,
+              "matchedHeads": 39,
+              "correctClasses": 34,
+              "negativeHits": 2
+            },
+            {
+              "id": "001392",
+              "label": "001392",
+              "heads": 28,
+              "matchedHeads": 22,
+              "correctClasses": 21,
+              "negativeHits": 1
+            },
+            {
+              "id": "gdut_02027",
+              "label": "gdut_02027",
+              "heads": 26,
+              "matchedHeads": 25,
+              "correctClasses": 22,
+              "negativeHits": 10
+            },
+            {
+              "id": "001174",
+              "label": "001174",
+              "heads": 23,
+              "matchedHeads": 21,
+              "correctClasses": 19,
+              "negativeHits": 0
+            },
+            {
+              "id": "000221",
+              "label": "000221",
+              "heads": 21,
+              "matchedHeads": 19,
+              "correctClasses": 14,
+              "negativeHits": 1
+            },
+            {
+              "id": "gdut_01381",
+              "label": "gdut_01381",
+              "heads": 19,
+              "matchedHeads": 19,
+              "correctClasses": 19,
+              "negativeHits": 0
+            },
+            {
+              "id": "gdut_00137",
+              "label": "gdut_00137",
+              "heads": 21,
+              "matchedHeads": 21,
+              "correctClasses": 21,
+              "negativeHits": 1
+            },
+            {
+              "id": "001134",
+              "label": "001134",
+              "heads": 21,
+              "matchedHeads": 20,
+              "correctClasses": 19,
+              "negativeHits": 0
+            },
+            {
+              "id": "gdut_01138",
+              "label": "gdut_01138",
+              "heads": 20,
+              "matchedHeads": 19,
+              "correctClasses": 19,
+              "negativeHits": 2
+            },
+            {
+              "id": "part2_000258",
+              "label": "part2_000258",
+              "heads": 27,
+              "matchedHeads": 11,
+              "correctClasses": 8,
+              "negativeHits": 0
+            },
+            {
+              "id": "gdut_00770",
+              "label": "gdut_00770",
+              "heads": 17,
+              "matchedHeads": 17,
+              "correctClasses": 7,
+              "negativeHits": 1
+            },
+            {
+              "id": "gdut_01485",
+              "label": "gdut_01485",
+              "heads": 18,
+              "matchedHeads": 17,
+              "correctClasses": 17,
+              "negativeHits": 2
+            },
+            {
+              "id": "000311",
+              "label": "000311",
+              "heads": 19,
+              "matchedHeads": 18,
+              "correctClasses": 17,
+              "negativeHits": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tiny-heads",
+      "label": "Đầu nhỏ · nhiều người",
+      "scope": "held-out-test-subset",
+      "measuredAt": "2026-11-04T07:04:53Z",
+      "images": 12,
+      "heads": 999,
+      "confidence": 0.2,
+      "annotationNote": "Tập TEST giữ lại; cohort này chỉ có nhãn không mũ, nên chỉ số mũ để trống.",
+      "models": [
+        {
+          "id": "yolov8",
+          "label": "YOLOv8",
+          "metrics": {
+            "precision": 0.878585086042065,
+            "recall": 0.91991991991992,
+            "localizationPrecision": 0.8786,
+            "localizationRecall": 0.9199,
+            "hatPrecision": null,
+            "hatRecall": null,
+            "noHelmetPrecision": 0.878585086042065,
+            "noHelmetRecall": 0.91991991991992,
+            "matchedHeads": 919,
+            "correctClasses": 919,
+            "missedHeads": 80,
+            "falseHardhat": 0,
+            "latencyMs": null
+          },
+          "cases": [
+            {
+              "id": "PartB_01054",
+              "label": "PartB_01054",
+              "heads": 116,
+              "matchedHeads": 100,
+              "correctClasses": 100,
+              "negativeHits": 0
+            },
+            {
+              "id": "PartB_02224",
+              "label": "PartB_02224",
+              "heads": 89,
+              "matchedHeads": 77,
+              "correctClasses": 77,
+              "negativeHits": 0
+            },
+            {
+              "id": "PartB_01250",
+              "label": "PartB_01250",
+              "heads": 88,
+              "matchedHeads": 86,
+              "correctClasses": 86,
+              "negativeHits": 0
+            },
+            {
+              "id": "PartB_02197",
+              "label": "PartB_02197",
+              "heads": 85,
+              "matchedHeads": 83,
+              "correctClasses": 83,
+              "negativeHits": 0
+            },
+            {
+              "id": "PartB_01316",
+              "label": "PartB_01316",
+              "heads": 83,
+              "matchedHeads": 64,
+              "correctClasses": 64,
+              "negativeHits": 0
+            },
+            {
+              "id": "PartB_02401",
+              "label": "PartB_02401",
+              "heads": 78,
+              "matchedHeads": 75,
+              "correctClasses": 75,
+              "negativeHits": 0
+            },
+            {
+              "id": "PartA_00437",
+              "label": "PartA_00437",
+              "heads": 77,
+              "matchedHeads": 70,
+              "correctClasses": 70,
+              "negativeHits": 0
+            },
+            {
+              "id": "PartA_00485",
+              "label": "PartA_00485",
+              "heads": 77,
+              "matchedHeads": 74,
+              "correctClasses": 74,
+              "negativeHits": 0
+            },
+            {
+              "id": "PartA_01916",
+              "label": "PartA_01916",
+              "heads": 77,
+              "matchedHeads": 73,
+              "correctClasses": 73,
+              "negativeHits": 0
+            },
+            {
+              "id": "PartA_01275",
+              "label": "PartA_01275",
+              "heads": 76,
+              "matchedHeads": 72,
+              "correctClasses": 72,
+              "negativeHits": 0
+            },
+            {
+              "id": "PartA_00447",
+              "label": "PartA_00447",
+              "heads": 77,
+              "matchedHeads": 75,
+              "correctClasses": 75,
+              "negativeHits": 0
+            },
+            {
+              "id": "PartA_00902",
+              "label": "PartA_00902",
+              "heads": 76,
+              "matchedHeads": 70,
+              "correctClasses": 70,
+              "negativeHits": 0
+            }
+          ]
+        },
+        {
+          "id": "yolo11",
+          "label": "YOLO11",
+          "metrics": {
+            "precision": 0.8714821763602252,
+            "recall": 0.92992992992993,
+            "localizationPrecision": 0.8715,
+            "localizationRecall": 0.9299,
+            "hatPrecision": null,
+            "hatRecall": null,
+            "noHelmetPrecision": 0.8714821763602252,
+            "noHelmetRecall": 0.92992992992993,
+            "matchedHeads": 929,
+            "correctClasses": 929,
+            "missedHeads": 70,
+            "falseHardhat": 0,
+            "latencyMs": null
+          },
+          "cases": [
+            {
+              "id": "PartB_01054",
+              "label": "PartB_01054",
+              "heads": 116,
+              "matchedHeads": 103,
+              "correctClasses": 103,
+              "negativeHits": 0
+            },
+            {
+              "id": "PartB_02224",
+              "label": "PartB_02224",
+              "heads": 89,
+              "matchedHeads": 76,
+              "correctClasses": 76,
+              "negativeHits": 0
+            },
+            {
+              "id": "PartB_01250",
+              "label": "PartB_01250",
+              "heads": 88,
+              "matchedHeads": 87,
+              "correctClasses": 87,
+              "negativeHits": 0
+            },
+            {
+              "id": "PartB_02197",
+              "label": "PartB_02197",
+              "heads": 85,
+              "matchedHeads": 83,
+              "correctClasses": 83,
+              "negativeHits": 0
+            },
+            {
+              "id": "PartB_01316",
+              "label": "PartB_01316",
+              "heads": 83,
+              "matchedHeads": 66,
+              "correctClasses": 66,
+              "negativeHits": 0
+            },
+            {
+              "id": "PartB_02401",
+              "label": "PartB_02401",
+              "heads": 78,
+              "matchedHeads": 76,
+              "correctClasses": 76,
+              "negativeHits": 0
+            },
+            {
+              "id": "PartA_00437",
+              "label": "PartA_00437",
+              "heads": 77,
+              "matchedHeads": 70,
+              "correctClasses": 70,
+              "negativeHits": 0
+            },
+            {
+              "id": "PartA_00485",
+              "label": "PartA_00485",
+              "heads": 77,
+              "matchedHeads": 73,
+              "correctClasses": 73,
+              "negativeHits": 0
+            },
+            {
+              "id": "PartA_01916",
+              "label": "PartA_01916",
+              "heads": 77,
+              "matchedHeads": 76,
+              "correctClasses": 76,
+              "negativeHits": 0
+            },
+            {
+              "id": "PartA_01275",
+              "label": "PartA_01275",
+              "heads": 76,
+              "matchedHeads": 75,
+              "correctClasses": 75,
+              "negativeHits": 0
+            },
+            {
+              "id": "PartA_00447",
+              "label": "PartA_00447",
+              "heads": 77,
+              "matchedHeads": 73,
+              "correctClasses": 73,
+              "negativeHits": 0
+            },
+            {
+              "id": "PartA_00902",
+              "label": "PartA_00902",
+              "heads": 76,
+              "matchedHeads": 71,
+              "correctClasses": 71,
+              "negativeHits": 0
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "sources": {
+    "docs/reports/crowd-gates-mixed-postfix-20261104/results.json": "2f6c93060b3070cc81d089f2e0d96cccb50672627a7602ab99eb91ee4cafffdc",
+    "docs/reports/crowd-gates-tiny-postfix-20261104/results.json": "19b34643c0f175b75ea3805ec6c87b6313509ee74974ff1edad51c7ae5ce3d6f",
+    "docs/reports/crowd-gates-regressions-postfix-20261104/results.json": "92b66c6e9c6c776f7d76f798f480786ad208aee502afe9fdd6020d062b1f1faa",
+    "docs/reports/proposal-routing-benchmark-20261104.json": "3f9fdd893b3a7dd42140ac6a2a42651ee6f40df11c0e658723e6351db3436f3d"
+  },
+  "speedCheck": {
+    "scope": "Một ảnh distant-workers; đo cục bộ, không phải FPS camera/HTTP",
+    "images": 1,
+    "models": [
+      {
+        "id": "yolov8",
+        "label": "YOLOv8",
+        "beforeMs": 7101.637549996667,
+        "afterMs": 1393.6917999963043
+      },
+      {
+        "id": "yolo11",
+        "label": "YOLO11",
+        "beforeMs": 6977.057599993714,
+        "afterMs": 1403.2214500111877
+      }
+    ]
+  }
+}

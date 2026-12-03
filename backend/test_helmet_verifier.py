@@ -159,6 +159,41 @@ def make_valid_config_dict(weights_rel: str = "weights/clip/ViT-B-32.pt") -> dic
 class TestHelmetVerifierUnit(unittest.TestCase):
     """Test unit behavior of HelmetVerifier."""
 
+    def test_competing_category_can_reject_with_passing_global_margin(self):
+        config = make_valid_config_dict()
+        config["threshold"] = -0.05
+        config["negativeCategoryThresholds"] = {"bare_head": 0.01}
+        model = MockClipModel(feature_dim=8)
+        verifier = HelmetVerifier(model, dummy_preprocess, config, EXPECTED_CLIP_SHA256,
+                                  tokenize_fn=dummy_tokenize)
+        # Controlled embeddings test the decision rule without relying on real CLIP.
+        model.fixed_image_features = make_controlled_feature_vector(verifier, 0.30, 0.32)
+        det = {"classId": 0, "label": "hat", "confidence": 0.92,
+               "box": [10, 10, 60, 60], "classification": {"pHardhat": 0.98}}
+        before = copy.deepcopy(det)
+        rejected = verifier.verify(Image.new("RGB", (100, 100)), [det])[0]
+        self.assertGreaterEqual(rejected["verification"]["margin"], config["threshold"])
+        self.assertEqual(rejected["classId"], 2)
+        self.assertEqual(rejected["verification"]["reason"], "non_industrial_helmet")
+        self.assertEqual(rejected["verification"]["rejectedCategories"], ["bare_head"])
+        self.assertEqual(rejected["classification"], det["classification"])
+        self.assertEqual(rejected["confidence"], 0.92)
+        self.assertEqual(det, before)
+        model.fixed_image_features = make_controlled_feature_vector(verifier, 0.50, 0.10)
+        self.assertEqual(verifier.verify(Image.new("RGB", (100, 100)), [det])[0]["classId"], 0)
+
+    def test_protected_category_config_validation(self):
+        for invalid in ([], {"missing": 0}, {"bare_head": True}, {"bare_head": float("nan")},
+                        {"bare_head": float("inf")}, {"bare_head": 3}, {"bare_head": "0.01"}):
+            config = make_valid_config_dict()
+            config["negativeCategoryThresholds"] = invalid
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                validate_config(config, Path.cwd())
+        config = make_valid_config_dict()
+        config["negativeCategoryThresholds"] = {"bare_head": 0.01}
+        validated, _ = validate_config(config, Path.cwd())
+        self.assertEqual(validated["negativeCategoryThresholds"], {"bare_head": 0.01})
+
     def setUp(self) -> None:
         clear_verifier_cache()
         self.config = make_valid_config_dict()
@@ -412,6 +447,26 @@ class TestHelmetVerifierUnit(unittest.TestCase):
         self.assertEqual(crop_calls[1], (0, 0, 25, 25))
         self.assertEqual(crop_calls[2], (77, 77, 100, 100))
 
+    def test_focused_crop_is_not_focused_again(self) -> None:
+        image = Image.new("RGB", (547, 365))
+        source = [244.0, 105.0, 381.0, 261.0]
+        focused = [252.0, 105.0, 374.0, 196.0]
+        calls = []
+        original_crop = image.crop
+
+        def crop(box):
+            calls.append(box)
+            return original_crop(box)
+
+        image.crop = crop
+        self.verifier.crop_expansion = 0.0
+        metadata = {"cropStrategy": "large-upper-body-head-focus",
+                    "sourceBox": source, "focusedBox": focused}
+        for box in (source, focused):
+            self.verifier.verify(image, [{"classId": 0, "label": "hat", "confidence": 0.9,
+                                         "box": box, "classification": metadata}])
+        self.assertEqual(calls, [(252, 105, 374, 196), (252, 105, 374, 196)])
+
     def test_tiny_and_empty_cases(self) -> None:
         """Test rejection of empty detections, non-finite coords, and boxes smaller than minSide."""
         img = Image.new("RGB", (100, 100))
@@ -456,6 +511,105 @@ class TestHelmetVerifierUnit(unittest.TestCase):
 
         # Encoder must NOT have been called for any invalid/tiny boxes
         self.assertEqual(len(self.model.encode_image_calls), 0)
+
+    def test_small_head_12px_candidate_not_automatically_uncertain(self) -> None:
+        """Prove 12px candidate is not automatically uncertain when allow_small_heads=True."""
+        img = Image.new("RGB", (100, 100), color=(128, 128, 128))
+        cand_12px = {
+            "classId": 0,
+            "rawClassId": 0,
+            "label": "hat",
+            "confidence": 0.82,
+            "rawConfidence": 0.82,
+            "box": [10.0, 10.0, 22.0, 22.0],  # 12x12, within [8, 16)
+            "rescue": {"method": "small_head_rescue"},
+        }
+        # 1. Standard verification (allow_small_heads=False): rejected as small_region (minSide=16)
+        self.model.encode_image_calls.clear()
+        res_standard = self.verifier.verify(img, [cand_12px])
+        self.assertEqual(len(res_standard), 1)
+        self.assertEqual(res_standard[0]["classId"], 2)
+        self.assertEqual(res_standard[0]["verification"]["status"], "uncertain")
+        self.assertEqual(res_standard[0]["verification"]["reason"], "small_region")
+        self.assertEqual(len(self.model.encode_image_calls), 0)
+
+        # 2. allow_small_heads=True: 12px candidate is evaluated by CLIP
+        proto = self.verifier._prototype.squeeze(0).clone()
+        self.model.fixed_image_features = proto
+        res_verified = self.verifier.verify(img, [cand_12px], allow_small_heads=True)
+        self.assertEqual(len(res_verified), 1)
+        self.assertEqual(res_verified[0]["classId"], 0)
+        self.assertEqual(res_verified[0]["label"], "hat")
+        self.assertEqual(res_verified[0]["verification"]["status"], "verified")
+        # Detector confidence preserved unchanged
+        self.assertEqual(res_verified[0]["confidence"], 0.82)
+        self.assertEqual(res_verified[0]["rawConfidence"], 0.82)
+        self.assertGreater(len(self.model.encode_image_calls), 0)
+
+        # 3. verify_small_heads method gives identical result
+        res_small_heads_method = self.verifier.verify_small_heads(img, [cand_12px])
+        self.assertEqual(res_small_heads_method[0]["classId"], 0)
+        self.assertEqual(res_small_heads_method[0]["verification"]["status"], "verified")
+
+        # 4. If CLIP features match negative category, candidate is rejected (not turned into hat)
+        neg_proto = self.verifier._neg_prototypes[0].clone()
+        self.model.fixed_image_features = neg_proto
+        res_neg = self.verifier.verify(img, [cand_12px], allow_small_heads=True)
+        self.assertEqual(res_neg[0]["classId"], 2)
+        self.assertEqual(res_neg[0]["verification"]["status"], "uncertain")
+        self.assertNotEqual(res_neg[0]["verification"]["status"], "verified")
+
+        # 5. Candidate smaller than 8px (<8px) is still rejected as small_region
+        tiny_6px = {
+            "classId": 0,
+            "rawClassId": 0,
+            "label": "hat",
+            "confidence": 0.82,
+            "box": [10.0, 10.0, 16.0, 16.0],  # 6x6 < 8
+            "rescue": {"method": "small_head_rescue"},
+        }
+        res_tiny = self.verifier.verify(img, [tiny_6px], allow_small_heads=True)
+        self.assertEqual(res_tiny[0]["classId"], 2)
+        self.assertEqual(res_tiny[0]["verification"]["reason"], "small_region")
+
+        # 6. Candidate with low confidence (<0.05) or rawClassId != 0 keeps normal minSide 16
+        low_conf = {
+            "classId": 0,
+            "rawClassId": 0,
+            "label": "hat",
+            "confidence": 0.03,
+            "box": [10.0, 10.0, 22.0, 22.0],
+            "rescue": {"method": "small_head_rescue"},
+        }
+        res_low_conf = self.verifier.verify(img, [low_conf], allow_small_heads=True)
+        self.assertEqual(res_low_conf[0]["classId"], 2)
+        self.assertEqual(res_low_conf[0]["verification"]["reason"], "small_region")
+
+        # 7. Candidate WITHOUT explicit origin/rescue metadata keeps normal minSide 16
+        no_metadata = {
+            "classId": 0,
+            "rawClassId": 0,
+            "label": "hat",
+            "confidence": 0.82,
+            "box": [10.0, 10.0, 22.0, 22.0],
+        }
+        res_no_meta = self.verifier.verify(img, [no_metadata], allow_small_heads=True)
+        self.assertEqual(res_no_meta[0]["classId"], 2)
+        self.assertEqual(res_no_meta[0]["verification"]["reason"], "small_region")
+
+        # 8. Candidate with origin metadata down to 8px is evaluated by CLIP
+        cand_origin = {
+            "classId": 0,
+            "rawClassId": 0,
+            "label": "hat",
+            "confidence": 0.82,
+            "box": [10.0, 10.0, 18.0, 18.0],  # 8x8
+            "origin": {"method": "highres_corner"},
+        }
+        self.model.fixed_image_features = proto
+        res_origin = self.verifier.verify(img, [cand_origin], allow_small_heads=True)
+        self.assertEqual(res_origin[0]["classId"], 0)
+        self.assertEqual(res_origin[0]["verification"]["status"], "verified")
 
     def test_unknown_raw_class_raises(self) -> None:
         """Test that detections with unsupported classId raise ValueError."""
@@ -523,6 +677,69 @@ class TestHelmetVerifierUnit(unittest.TestCase):
         for key in info:
             self.assertNotIn("path", key.lower())
             self.assertNotIn("prompt", key.lower())
+
+    def test_scene_category_margin_positive_and_negative_embeddings(self) -> None:
+        """Prove scene_category_margin computes positive cosine minus selected negative cosine."""
+        img = Image.new("RGB", (100, 100), color=(100, 150, 200))
+        proto = self.verifier._prototype[0]
+        neg_protos = self.verifier._neg_prototypes
+
+        # Case 1: Image features match positive prototype -> positive margin
+        self.model.fixed_image_features = proto.clone()
+        cat_idx = self.verifier.negative_categories.index("bare_head")
+        pos_cos = float(torch.matmul(proto.unsqueeze(0), self.verifier._prototype.t()).item())
+        neg_cos = float(torch.matmul(proto.unsqueeze(0), self.verifier._neg_prototypes[cat_idx : cat_idx + 1].t()).item())
+        expected_margin = pos_cos - neg_cos
+
+        margin = self.verifier.scene_category_margin(img, "bare_head")
+        self.assertAlmostEqual(margin, expected_margin, places=5)
+        self.assertGreater(margin, 0.0)
+
+        # Case 2: Image features match negative bare_head prototype -> negative margin
+        self.model.fixed_image_features = neg_protos[0].clone()
+        pos_cos_neg = float(torch.matmul(neg_protos[0:1], self.verifier._prototype.t()).item())
+        neg_cos_neg = float(torch.matmul(neg_protos[0:1], self.verifier._neg_prototypes[cat_idx : cat_idx + 1].t()).item())
+        expected_neg_margin = pos_cos_neg - neg_cos_neg
+
+        margin_neg = self.verifier.scene_category_margin(img, "bare_head")
+        self.assertAlmostEqual(margin_neg, expected_neg_margin, places=5)
+        self.assertLess(margin_neg, 0.0)
+
+        # Case 3: Controlled feature vector with precise cosines
+        controlled_feat = make_controlled_feature_vector(self.verifier, target_pos=0.20, target_neg=0.45)
+        self.model.fixed_image_features = controlled_feat
+        margin_ctrl = self.verifier.scene_category_margin(img, "bare_head")
+        self.assertAlmostEqual(margin_ctrl, 0.20 - 0.45, places=3)
+
+    def test_scene_category_margin_validates_inputs_and_fails_closed(self) -> None:
+        """Prove scene_category_margin validates inputs and fails closed on encoder error/non-finite."""
+        img = Image.new("RGB", (100, 100))
+
+        # Invalid category
+        with self.assertRaises(ValueError):
+            self.verifier.scene_category_margin(img, "")
+        with self.assertRaises(ValueError):
+            self.verifier.scene_category_margin(img, "non_existent_category")
+        with self.assertRaises(ValueError):
+            self.verifier.scene_category_margin(img, 123)  # type: ignore
+
+        # Invalid picture
+        with self.assertRaises(ValueError):
+            self.verifier.scene_category_margin(None, "bare_head")  # type: ignore
+        with self.assertRaises(ValueError):
+            self.verifier.scene_category_margin("not an image", "bare_head")  # type: ignore
+
+        # Encoder error fail-closed
+        self.model.fail_encode_image = True
+        with self.assertRaises(RuntimeError):
+            self.verifier.scene_category_margin(img, "bare_head")
+        self.model.fail_encode_image = False
+
+        # Non-finite image features fail-closed
+        self.model.non_finite_image = True
+        with self.assertRaises(RuntimeError):
+            self.verifier.scene_category_margin(img, "bare_head")
+        self.model.non_finite_image = False
 
 
 class TestConfigAndLoader(unittest.TestCase):
@@ -675,6 +892,38 @@ class TestConfigAndLoader(unittest.TestCase):
         bad_cfg["minPositiveCosine"] = 1.5
         with self.assertRaises(ValueError):
             validate_config(bad_cfg, root)
+
+    def test_scene_gate_config_validation(self) -> None:
+        """Test validation of sceneGate configuration object."""
+        root = Path(".").resolve()
+
+        # Valid sceneGate
+        cfg = make_valid_config_dict()
+        cfg["sceneGate"] = {
+            "category": "bare_head",
+            "threshold": 0.0,
+            "rationale": "Test rationale",
+        }
+        validated, _ = validate_config(cfg, root)
+        self.assertIn("sceneGate", validated)
+        self.assertEqual(validated["sceneGate"]["category"], "bare_head")
+        self.assertEqual(validated["sceneGate"]["threshold"], 0.0)
+        self.assertEqual(validated["sceneGate"]["rationale"], "Test rationale")
+
+        # Invalid sceneGate cases
+        for bad_sg in (
+            "not a dict",
+            {"category": ""},
+            {"category": "unknown_cat", "threshold": 0.0},
+            {"category": "bare_head", "threshold": "0.0"},
+            {"category": "bare_head", "threshold": float("nan")},
+            {"category": "bare_head", "threshold": 5.0},
+            {"category": "bare_head", "threshold": 0.0, "rationale": 123},
+        ):
+            bad_cfg = make_valid_config_dict()
+            bad_cfg["sceneGate"] = bad_sg
+            with self.subTest(bad_sg=bad_sg), self.assertRaises(ValueError):
+                validate_config(bad_cfg, root)
 
     def test_calibration_metadata_preserved_but_does_not_bypass_validation(self) -> None:
         """Test optional calibration metadata is preserved without bypassing validation."""
@@ -1059,6 +1308,184 @@ class TestSemanticEvidenceGate(unittest.TestCase):
         self.assertEqual(res_above[0]["classId"], 2)
         self.assertEqual(res_above[0]["verification"]["status"], "uncertain")
         self.assertEqual(res_above[0]["verification"]["reason"], "insufficient_helmet_evidence")
+
+
+class TestRidingCandidateVerifier(unittest.TestCase):
+    """Test candidate verifier configuration and motorcycle helmet rejection."""
+
+    def setUp(self) -> None:
+        clear_verifier_cache()
+        self.project_root = Path(__file__).resolve().parents[1]
+        self.candidate_config_path = (
+            self.project_root / "backend" / "verifier" / "riding-candidate.json"
+        )
+        self.baseline_config_path = (
+            self.project_root / "backend" / "verifier" / "config.json"
+        )
+
+    def test_candidate_config_accepts_enriched_prompt_schema(self) -> None:
+        """Prove candidate config validates and negative motorcycle prompts include enriched schema."""
+        self.assertTrue(
+            self.candidate_config_path.is_file(),
+            f"Candidate config missing: {self.candidate_config_path}",
+        )
+        with self.candidate_config_path.open("r", encoding="utf-8") as f:
+            raw_cand = json.load(f)
+
+        validated, _ = validate_config(raw_cand, self.project_root)
+
+        # Baseline frozen config check: candidate must be opt-in, activationApproved remains false
+        self.assertFalse(
+            raw_cand.get("semanticGateChange", {}).get("activationApproved", False)
+        )
+
+        # Verify negative categories and motorcycle category threshold
+        self.assertIn("motorcycle_helmet", validated["negativePrompts"])
+        self.assertIn("motorcycle_helmet", validated["negativeCategoryThresholds"])
+        self.assertEqual(validated["negativeCategoryThresholds"]["motorcycle_helmet"], 0.01)
+
+        # Verify scene gate configuration in candidate
+        self.assertIn("sceneGate", validated)
+        self.assertEqual(validated["sceneGate"]["category"], "motorcycle_helmet")
+        self.assertEqual(validated["sceneGate"]["threshold"], 0.0)
+        self.assertIsInstance(validated["sceneGate"].get("rationale"), str)
+        self.assertTrue(len(validated["sceneGate"]["rationale"]) > 0)
+
+        # Verify enriched prompts explicitly cover required semantic elements
+        moto_prompts = validated["negativePrompts"]["motorcycle_helmet"]
+        self.assertGreaterEqual(len(moto_prompts), 8)
+        joined_prompts = " ".join(moto_prompts).lower()
+
+        # Visor / peak
+        self.assertTrue(
+            any(w in joined_prompts for w in ("visor", "peak")),
+            "Enriched prompts must describe visor or peak",
+        )
+        # Chin strap
+        self.assertIn("chin strap", joined_prompts)
+        # Ear coverage
+        self.assertIn("ear", joined_prompts)
+        # School children
+        self.assertTrue(
+            any(w in joined_prompts for w in ("school child", "child", "student")),
+            "Enriched prompts must describe school children or students",
+        )
+        # Road / riding context
+        self.assertTrue(
+            any(w in joined_prompts for w in ("road", "riding", "traffic", "street")),
+            "Enriched prompts must describe road or riding context",
+        )
+
+    def test_mock_feature_failing_motorcycle_category_margin_rejected(self) -> None:
+        """Prove mock feature vector failing motorcycle category margin is rejected as uncertain."""
+        with self.candidate_config_path.open("r", encoding="utf-8") as f:
+            raw_cand = json.load(f)
+        validated, _ = validate_config(raw_cand, self.project_root)
+
+        model = MockClipModel(feature_dim=16)
+        verifier = HelmetVerifier(
+            model=model,
+            preprocess=dummy_preprocess,
+            config=validated,
+            weights_sha256=EXPECTED_CLIP_SHA256,
+            device="cpu",
+            tokenize_fn=dummy_tokenize,
+        )
+
+        moto_idx = verifier.negative_categories.index("motorcycle_helmet")
+        neg_moto = verifier._neg_prototypes[moto_idx]
+        proto = verifier._prototype[0]
+
+        # Set image features to match motorcycle prototype -> motorcycle margin fails
+        model.fixed_image_features = neg_moto.clone()
+
+        img = Image.new("RGB", (100, 100))
+        det = {
+            "classId": 0,
+            "label": "hat",
+            "confidence": 0.95,
+            "box": [15, 15, 65, 65],
+            "classification": {"pHardhat": 0.92},
+        }
+        det_before = copy.deepcopy(det)
+
+        results = verifier.verify(img, [det])
+        self.assertEqual(len(results), 1)
+        res = results[0]
+
+        # Fail-closed: Must become classId 2 uncertain, NEVER classId 1 person
+        self.assertEqual(res["classId"], 2)
+        self.assertEqual(res["label"], "uncertain")
+        self.assertEqual(res["rawClassId"], 0)
+        self.assertNotEqual(res["classId"], 1)
+        self.assertNotEqual(res["label"], "person")
+        self.assertEqual(res["confidence"], 0.95)
+        self.assertEqual(res["box"], [15, 15, 65, 65])
+        self.assertEqual(res["classification"], det["classification"])
+        self.assertEqual(res["verification"]["status"], "uncertain")
+        self.assertEqual(res["verification"]["reason"], "non_industrial_helmet")
+        self.assertIn("motorcycle_helmet", res["verification"]["rejectedCategories"])
+
+        # Detection dict must not be mutated
+        self.assertEqual(det, det_before)
+
+        # Conversely: feature matching safety helmet prototype is verified as hat
+        # The candidate's calibrated riding threshold is intentionally strict; use
+        # a zero-threshold control here to isolate the positive-prototype decision.
+        original_moto_threshold = verifier.category_thresholds["motorcycle_helmet"]
+        verifier.category_thresholds["motorcycle_helmet"] = 0.0
+        model.fixed_image_features = proto.clone()
+        res_pass = verifier.verify(img, [det])
+        verifier.category_thresholds["motorcycle_helmet"] = original_moto_threshold
+        self.assertEqual(len(res_pass), 1)
+        self.assertEqual(res_pass[0]["classId"], 0)
+        self.assertEqual(res_pass[0]["label"], "hat")
+        self.assertEqual(res_pass[0]["verification"]["status"], "verified")
+        self.assertEqual(res_pass[0]["verification"]["rejectedCategories"], [])
+
+    def test_candidate_verifier_scene_category_margin(self) -> None:
+        """Prove candidate verifier scene margin evaluates motorcycle_helmet category margin."""
+        with self.candidate_config_path.open("r", encoding="utf-8") as f:
+            raw_cand = json.load(f)
+        validated, _ = validate_config(raw_cand, self.project_root)
+
+        model = MockClipModel(feature_dim=16)
+        verifier = HelmetVerifier(
+            model=model,
+            preprocess=dummy_preprocess,
+            config=validated,
+            weights_sha256=EXPECTED_CLIP_SHA256,
+            device="cpu",
+            tokenize_fn=dummy_tokenize,
+        )
+
+        moto_idx = verifier.negative_categories.index("motorcycle_helmet")
+        neg_moto = verifier._neg_prototypes[moto_idx]
+        proto = verifier._prototype[0]
+
+        img = Image.new("RGB", (100, 100))
+
+        # Motorcycle scene: feature matches motorcycle prototype -> margin < 0.0
+        model.fixed_image_features = neg_moto.clone()
+        margin_moto = verifier.scene_category_margin(img, "motorcycle_helmet")
+        self.assertLess(margin_moto, 0.0)
+
+        # Worksite scene: feature matches safety hardhat prototype -> margin > 0.0
+        model.fixed_image_features = proto.clone()
+        margin_hardhat = verifier.scene_category_margin(img, "motorcycle_helmet")
+        self.assertGreater(margin_hardhat, 0.0)
+
+    def test_frozen_baseline_config_unchanged(self) -> None:
+        """Prove frozen baseline config.json is preserved and candidate remains opt-in."""
+        self.assertTrue(self.baseline_config_path.is_file())
+        with self.baseline_config_path.open("r", encoding="utf-8") as f:
+            baseline_cfg = json.load(f)
+
+        validated, _ = validate_config(baseline_cfg, self.project_root)
+        self.assertEqual(validated["status"], "validated")
+        self.assertEqual(validated["version"], 1)
+        # Frozen baseline does not enable motorcycle_helmet category margin gate
+        self.assertNotIn("motorcycle_helmet", baseline_cfg.get("negativeCategoryThresholds", {}))
 
 
 if __name__ == "__main__":

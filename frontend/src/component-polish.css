@@ -1721,17 +1721,18 @@ main.main-content,
   margin-top: 0 !important;
 }
 
-/* 2. Lead Card: Natural transparent card, typography, model pairs */
+/* 2. Lead Card: Crisp Elevated Hero Card */
 .main-content .content-body[data-screen] .studio-overview .studio-lead-card {
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-  padding: 20px 24px 20px 0 !important;
+  background: linear-gradient(165deg, #ffffff 0%, #fffcf5 100%) !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 16px !important;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04) !important;
+  padding: 26px !important;
   display: flex !important;
   flex-direction: column !important;
-  justify-content: center !important;
-  gap: 24px !important;
-  height: auto !important;
+  justify-content: space-between !important;
+  gap: 22px !important;
+  height: 100% !important;
 }
 
 .main-content .content-body[data-screen] .studio-overview .studio-lead-card .studio-lead-body,
@@ -1778,11 +1779,17 @@ main.main-content,
 }
 
 .main-content .content-body[data-screen] .studio-overview .studio-model-pill {
-  background: transparent !important;
-  border: 0 !important;
+  background: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
   box-shadow: none !important;
-  padding: 8px 0 !important;
-  border-radius: 0 !important;
+  padding: 10px 14px !important;
+  border-radius: 10px !important;
+  transition: border-color 160ms ease, background-color 160ms ease !important;
+}
+
+.main-content .content-body[data-screen] .studio-overview .studio-model-pill:hover {
+  border-color: #cbd5e1 !important;
+  background: #ffffff !important;
 }
 
 /* 3. Stage Card & GT Frame Exact Alignment (frame height 360px desktop, matching img/svg DOMrect) */
@@ -1804,7 +1811,7 @@ main.main-content,
 .main-content .content-body[data-screen] .studio-overview .studio-gt-container {
   padding: 0 !important;
   border: 0 !important;
-  background: #242522 !important;
+  background: transparent !important;
   border-radius: 12px !important;
   width: 100% !important;
   max-width: none !important;
@@ -1817,11 +1824,14 @@ main.main-content,
 
 .main-content .content-body[data-screen] .studio-overview .studio-gt-frame {
   position: relative !important;
-  width: 100% !important;
+  width: auto !important;
+  max-width: 100% !important;
   min-height: 0 !important;
-  max-height: none !important;
-  aspect-ratio: auto !important;
+  max-height: 360px !important;
+  aspect-ratio: 4 / 3 !important;
   display: block !important;
+  margin: 0 auto !important;
+  border-radius: 10px !important;
   overflow: hidden !important;
 }
 
@@ -1886,31 +1896,40 @@ main.main-content,
   }
 }
 
-/* 5. Ribbon Divider Strip (Transparent, 1px lines top/bottom, 4 cols desktop / 2 cols mobile) */
+/* 5. Four Elevated KPI Cards */
 .main-content .content-body[data-screen] .studio-overview .studio-ribbon {
   background: transparent !important;
   box-shadow: none !important;
   border: 0 !important;
-  border-top: 1px solid var(--studio-border, #e5e5e0) !important;
-  border-bottom: 1px solid var(--studio-border, #e5e5e0) !important;
   border-radius: 0 !important;
   margin: 0 !important;
-  padding: 18px 0 !important;
+  padding: 4px 0 !important;
   display: grid !important;
   grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-  gap: 16px !important;
+  gap: 14px !important;
 }
 
 .main-content .content-body[data-screen] .studio-overview .studio-ribbon .studio-ribbon-item,
 .main-content .content-body[data-screen] .studio-overview .studio-ribbon .studio-metric-card {
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-  padding: 0 !important;
-  border-radius: 0 !important;
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+  padding: 16px 18px !important;
+  border-radius: 14px !important;
   display: flex !important;
   flex-direction: column !important;
   gap: 4px !important;
+  transition: border-color 160ms ease, box-shadow 160ms ease !important;
+}
+
+.main-content .content-body[data-screen] .studio-overview .studio-ribbon .studio-ribbon-item:hover {
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06) !important;
+}
+
+.main-content .content-body[data-screen] .studio-overview .studio-ribbon .studio-ribbon-highlight {
+  background: linear-gradient(180deg, #ffffff 0%, #fffbeb 100%) !important;
+  border-color: #fde68a !important;
 }
 
 .main-content .content-body[data-screen] .studio-overview .studio-ribbon .studio-ribbon-label,
@@ -1949,6 +1968,10 @@ main.main-content,
 }
 
 /* 6. Lower Cards, Compact Tables, Action Buttons */
+.main-content .content-body[data-screen] .studio-overview .studio-lower-grid {
+  align-items: start !important;
+}
+
 .main-content .content-body[data-screen] .studio-overview .studio-lower-card {
   padding: 16px !important;
   border: 1px solid var(--studio-border, #e5e5e0) !important;

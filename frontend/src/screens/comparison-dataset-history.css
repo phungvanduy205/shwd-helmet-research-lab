@@ -1,0 +1,22 @@
+.dataset-history-card {
+  display: grid;
+  gap: 22px;
+  padding: 24px;
+  border: 1px solid var(--border-subtle, #dfe5df);
+  border-radius: 18px;
+  background: linear-gradient(145deg, #fffdf7, #f6faf4);
+  color: var(--text-main, #27332c);
+}
+.dataset-history-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.dataset-history-kicker { display: block; margin-bottom: 6px; color: #a46600; font-size: 11px; font-weight: 800; letter-spacing: .11em; text-transform: uppercase; }
+.dataset-history-heading h2 { margin: 0; font-size: clamp(20px, 3vw, 28px); line-height: 1.15; }
+.dataset-history-heading p { max-width: 720px; margin: 9px 0 0; color: var(--text-muted, #627069); font-size: 13px; line-height: 1.6; }
+.dataset-history-timeline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.dataset-history-step { min-height: 126px; display: grid; align-content: space-between; gap: 20px; padding: 16px; border: 1px solid #dce4dc; border-radius: 14px; background: rgba(255,255,255,.8); }
+.dataset-history-step.is-accent { border-color: #f1d19a; background: #fff9ec; }
+.dataset-history-step.is-final { border-color: #b7d8c2; background: #edf9f0; }
+.dataset-history-index { color: #9aa79d; font-size: 11px; font-weight: 800; letter-spacing: .12em; }
+.dataset-history-step strong { display: block; font-size: 22px; line-height: 1; }
+.dataset-history-step span:not(.dataset-history-index) { display: block; margin-top: 8px; color: var(--text-muted, #627069); font-size: 12px; line-height: 1.45; }
+@media (max-width: 860px) { .dataset-history-timeline { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .dataset-history-card { padding: 18px; } .dataset-history-heading { flex-direction: column; } .dataset-history-timeline { grid-template-columns: 1fr; } }

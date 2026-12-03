@@ -5,9 +5,23 @@ import json
 import math
 import platform
 import hashlib
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+
+def _selected_dataset() -> tuple[Path, str]:
+    from backend.dataset import get_dataset_root
+
+    root = get_dataset_root().resolve()
+    data = root / "data.yaml"
+    manifest = root / "manifest.json"
+    if not data.is_file() or not manifest.is_file():
+        raise FileNotFoundError(f"Selected reviewed dataset is incomplete: {root}")
+    return data, hashlib.sha256(manifest.read_bytes()).hexdigest().lower()
 
 
 def measured(value, rate=False, positive=False):
@@ -24,22 +38,31 @@ def main():
     parser.add_argument("--device", default="0")
     parser.add_argument("--disable-cudnn", action="store_true", help="Use the stable runtime profile from the resumed baseline")
     args = parser.parse_args()
+    max_det = 400
     run = args.run.resolve()
     if not (run / "shwd-run.json").is_file() or not (run / "weights/best.pt").is_file():
         parser.error("Run must contain shwd-run.json and weights/best.pt")
-    if not (ROOT / "datasets/shwd_yolo_v1/data.yaml").is_file():
-        parser.error("Run scripts/prepare_dataset.py first")
+    try:
+        data, dataset_manifest_sha = _selected_dataset()
+    except FileNotFoundError as exc:
+        parser.error(str(exc))
     config = json.loads((run / "shwd-run.json").read_text(encoding="utf-8"))
     if not config.get("completed") or config.get("dataset") != "SHWD":
         parser.error("Evaluate only completed SHWD training runs")
+    recorded_sha = config.get("datasetManifestSha256")
+    if recorded_sha != dataset_manifest_sha:
+        parser.error(
+            "Run was trained on a different dataset catalog; retrain before evaluating "
+            f"(run={recorded_sha!r}, selected={dataset_manifest_sha!r})"
+        )
     from ultralytics import YOLO
     import torch
     if args.disable_cudnn:
         torch.backends.cudnn.enabled = False
     metrics = YOLO(str(run / "weights/best.pt")).val(
-        data=str(ROOT / "datasets/shwd_yolo_v1/data.yaml"), split=args.split,
+        data=str(data), split=args.split,
         imgsz=config["imgsz"], batch=1, device=args.device, workers=0,
-        conf=0.001, iou=0.7, max_det=300, rect=False, plots=True, save_json=True,
+        conf=0.001, iou=0.7, max_det=max_det, rect=False, plots=True, save_json=True,
         project=str(run), name=f"evaluation_{args.split}", exist_ok=True)
     import inspect
     matrix = metrics.confusion_matrix
@@ -77,7 +100,7 @@ def main():
             "latencyMs": measured(latency, positive=True), "fps": measured(1000 / latency, positive=True) if latency > 0 else None},
         "perClass": per_class, "history": history}],
         "provenance": {"run": str(run), "weightsSha256": hashlib.sha256((run / "weights/best.pt").read_bytes()).hexdigest(),
-                       "confidenceForAP": 0.001, "nmsIoU": 0.7, "maxDetections": 300, "rect": False,
+                       "confidenceForAP": 0.001, "nmsIoU": 0.7, "maxDetections": max_det, "rect": False,
                        "speedMs": metrics.speed}}
     output["provenance"]["runtime"] = {"torch": torch.__version__, "cudnnEnabled": torch.backends.cudnn.enabled, "device": args.device}
     target = run / f"metrics-{args.split}.json"

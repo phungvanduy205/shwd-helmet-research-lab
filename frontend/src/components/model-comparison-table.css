@@ -1,0 +1,16 @@
+.mc-table-wrap { min-width: 0; max-width: 100%; overflow-x: auto; border: 1px solid var(--border-light, #e2e8f0); border-radius: 8px; }
+.mc-table-wrap:focus-visible { outline: 2px solid var(--accent-primary, #d97706); outline-offset: 3px; }
+.mc-table { width: 100%; min-width: 580px; table-layout: fixed; border-collapse: collapse; color: var(--text-main, #0f172a); font-size: 13px; font-variant-numeric: tabular-nums; }
+.mc-table caption { padding: 12px 14px; text-align: left; font-weight: 600; background: var(--bg-card, #fff); }
+.mc-table th, .mc-table td { padding: 12px 14px; border-top: 1px solid var(--border-light, #e2e8f0); vertical-align: middle; overflow-wrap: anywhere; }
+.mc-table thead th { background: var(--bg-card-subtle, #f1f5f9); color: var(--text-secondary, #334155); font-size: 12px; text-align: right; }
+.mc-table th:first-child { width: 30%; text-align: left; }
+.mc-table th:last-child { width: 30%; text-align: left; }
+.mc-table tbody th { text-align: left; font-weight: 600; }
+.mc-table .mc-value { text-align: right; font-size: 17px; font-weight: 700; white-space: nowrap; }
+.mc-table .is-higher { color: #166534; background: #f0fdf4; }
+.mc-value-hint { display: block; font-size: 10px; font-weight: 500; }
+.mc-row-note { display: block; margin-top: 4px; color: var(--text-muted, #64748b); font-size: 11px; font-weight: 400; }
+.mc-verdict { display: inline-flex; flex-direction: column; gap: 2px; color: var(--text-secondary, #334155); font-size: 12px; line-height: 1.5; }
+.mc-verdict > span, .mc-verdict.is-neutral { color: var(--text-muted, #64748b); font-size: 11px; }
+@media (max-width: 700px) { .mc-table th, .mc-table td { padding: 10px; } .mc-table .mc-value { font-size: 15px; } }

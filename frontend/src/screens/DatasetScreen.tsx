@@ -190,7 +190,7 @@ export const DatasetScreen: React.FC = () => {
       <header className="ds-header">
         <h1 className="ds-title">Dữ liệu SHWD</h1>
         <p className="ds-subtitle">
-          {totalDataset > 0 ? `${totalDataset.toLocaleString('vi-VN')} ảnh · ` : ''}Nhãn gốc SHWD
+          {totalDataset > 0 ? `${totalDataset.toLocaleString('vi-VN')} ảnh · ` : ''}Train / Val / Test kèm nhãn gốc
         </p>
       </header>
 

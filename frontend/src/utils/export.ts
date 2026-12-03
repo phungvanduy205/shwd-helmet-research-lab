@@ -64,9 +64,9 @@ export function downloadSampleSchema(): void {
     version: 1,
     runs: [
       {
-        id: "run-yolov8s-val-example",
+        id: "run-yolov8n-val-example",
         model: "YOLOv8",
-        variant: "s",
+        variant: "n",
         split: "val",
         imgsz: 640,
         hardware: "NVIDIA GeForce RTX 3060 12GB",
@@ -104,9 +104,9 @@ export function downloadSampleSchema(): void {
         ]
       },
       {
-        id: "run-yolo11s-val-example",
+        id: "run-yolo11n-val-example",
         model: "YOLO11",
-        variant: "s",
+        variant: "n",
         split: "val",
         imgsz: 640,
         hardware: "NVIDIA GeForce RTX 3060 12GB",

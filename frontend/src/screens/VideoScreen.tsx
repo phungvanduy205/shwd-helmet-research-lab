@@ -1,41 +1,44 @@
 import {
   AlertTriangle,
-  Camera,
-  CheckCircle2,
   Clock,
-  Cpu,
   Film,
-  HardHat,
-  Info,
   Pause,
   Play,
-  RefreshCw,
   Upload,
-  UploadCloud,
-  UserX,
-  Video,
   X,
 } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
-import type { DetectionModel, PredictResponse } from './CameraScreen';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import './video-workspace.css';
+import type { DetectionBox, PredictResponse } from './CameraScreen';
+
 export interface VideoScreenProps {
   onSourceChange?: (mode: 'camera' | 'image' | 'video') => void;
 }
 
+const VIDEO_CONFIDENCE = 0.35;
+
 export const VideoScreen: React.FC<VideoScreenProps> = ({ onSourceChange }) => {
   const [file, setFile] = useState<File | null>(null);
   const [url, setUrl] = useState('');
-  const [model, setModel] = useState<DetectionModel>('yolov8');
-  const [confidence, setConfidence] = useState(0.35);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState('');
-  const [frame, setFrame] = useState<{ url: string; time: number; prediction: PredictResponse } | null>(null);
+  const [filterClass, setFilterClass] = useState<'all' | 'hat' | 'person'>('all');
+  const [frame, setFrame] = useState<{
+    url: string;
+    time: number;
+    v8: PredictResponse;
+    v11: PredictResponse | null;
+  } | null>(null);
+
   const frameUrl = useRef('');
   const video = useRef<HTMLVideoElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (!file) { setUrl(''); return; }
+    if (!file) {
+      setUrl('');
+      return;
+    }
     const objectUrl = URL.createObjectURL(file);
     setUrl(objectUrl);
     return () => URL.revokeObjectURL(objectUrl);
@@ -47,8 +50,11 @@ export const VideoScreen: React.FC<VideoScreenProps> = ({ onSourceChange }) => {
 
   useEffect(() => {
     setFrame(null);
-    if (frameUrl.current) { URL.revokeObjectURL(frameUrl.current); frameUrl.current = ''; }
-  }, [url, model, confidence]);
+    if (frameUrl.current) {
+      URL.revokeObjectURL(frameUrl.current);
+      frameUrl.current = '';
+    }
+  }, [url]);
 
   useEffect(() => {
     let cancelled = false;
@@ -56,50 +62,95 @@ export const VideoScreen: React.FC<VideoScreenProps> = ({ onSourceChange }) => {
     let controller: AbortController | undefined;
     let requestTimeout: ReturnType<typeof setTimeout> | undefined;
     if (!running || !url) return;
+
     const capture = async () => {
       const element = video.current;
       if (cancelled || !element || element.paused || element.ended) return;
-      if (element.seeking || element.readyState < 2) { timer = setTimeout(capture, 200); return; }
+      if (element.seeking || element.readyState < 2) {
+        timer = setTimeout(capture, 200);
+        return;
+      }
+
       const at = element.currentTime;
       const canvas = document.createElement('canvas');
-      const scale = Math.min(1, 960 / element.videoWidth);
+      const scale = Math.min(1, 640 / element.videoWidth);
       canvas.width = Math.round(element.videoWidth * scale);
       canvas.height = Math.round(element.videoHeight * scale);
+
       try {
         canvas.getContext('2d')!.drawImage(element, 0, 0, canvas.width, canvas.height);
-        const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+        const blob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob(resolve, 'image/jpeg', 0.8)
+        );
         if (cancelled || !blob) return;
+
         controller = new AbortController();
-        requestTimeout = setTimeout(() => controller?.abort(), 15000);
-        const data = new FormData();
-        data.append('file', blob, 'video-frame.jpg');
-        const response = await fetch(`/api/predict?model=${model}&confidence=${confidence}`, {
-          method: 'POST', body: data, signal: controller.signal,
-        });
+        requestTimeout = setTimeout(() => controller?.abort(), 20000);
+
+        const v8Form = new FormData();
+        v8Form.append('file', blob, 'video-frame.jpg');
+        const v8Res = await fetch(
+          `/api/predict?model=yolov8&confidence=${VIDEO_CONFIDENCE}&pipeline=camera_fast`,
+          { method: 'POST', body: v8Form, signal: controller.signal }
+        );
         if (cancelled) return;
-        if (response.status === 429) { timer = setTimeout(capture, 500); return; }
-        if (!response.ok) {
-          const detail = await response.json().catch(() => null);
-          throw new Error(typeof detail?.detail === 'string' ? detail.detail : `Backend trả lỗi ${response.status}`);
+        if (v8Res.status === 429) {
+          timer = setTimeout(capture, 400);
+          return;
         }
-        const prediction = await response.json() as PredictResponse;
+        if (!v8Res.ok) {
+          const detail = await v8Res.json().catch(() => null);
+          throw new Error(
+            typeof detail?.detail === 'string' ? detail.detail : `Backend trả lỗi ${v8Res.status}`
+          );
+        }
+        const v8Data = (await v8Res.json()) as PredictResponse;
         if (cancelled) return;
+
+        let v11Data: PredictResponse | null = null;
+        try {
+          const v11Form = new FormData();
+          v11Form.append('file', blob, 'video-frame.jpg');
+          const v11Res = await fetch(
+            `/api/predict?model=yolo11&confidence=${VIDEO_CONFIDENCE}&pipeline=camera_fast`,
+            { method: 'POST', body: v11Form, signal: controller.signal }
+          );
+          if (!cancelled && v11Res.ok) {
+            v11Data = (await v11Res.json()) as PredictResponse;
+          }
+        } catch {
+          // Keep v8 frame even if v11 secondary pass fails
+        }
+        if (cancelled) return;
+
         const next = URL.createObjectURL(blob);
         if (frameUrl.current) URL.revokeObjectURL(frameUrl.current);
         frameUrl.current = next;
-        setFrame({ url: next, time: at, prediction });
+        setFrame({ url: next, time: at, v8: v8Data, v11: v11Data });
         setError('');
-        timer = setTimeout(capture, 250);
+        timer = setTimeout(capture, 120);
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error && err.name !== 'AbortError' ? err.message : 'Backend phản hồi quá chậm. Bấm Phân tích video để thử lại.');
+          setError(
+            err instanceof Error && err.name !== 'AbortError'
+              ? err.message
+              : 'Backend phản hồi quá chậm. Bấm Phân tích video để thử lại.'
+          );
           setRunning(false);
         }
-      } finally { clearTimeout(requestTimeout); }
+      } finally {
+        clearTimeout(requestTimeout);
+      }
     };
+
     void capture();
-    return () => { cancelled = true; clearTimeout(timer); clearTimeout(requestTimeout); controller?.abort(); };
-  }, [url, running, model, confidence]);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      clearTimeout(requestTimeout);
+      controller?.abort();
+    };
+  }, [url, running]);
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const selected = event.target.files?.[0];
@@ -124,173 +175,173 @@ export const VideoScreen: React.FC<VideoScreenProps> = ({ onSourceChange }) => {
     }
   };
 
-  const isVerified = Boolean(
-    frame?.prediction?.verification?.method === 'clip' &&
-    frame?.prediction?.verification?.ready === true
+  const filterDetections = useCallback(
+    (pred: PredictResponse | null): DetectionBox[] => {
+      if (!pred?.detections) return [];
+      const valid = pred.detections.filter((d) => d.confidence >= VIDEO_CONFIDENCE);
+      if (filterClass === 'hat') return valid.filter((d) => d.classId === 0);
+      if (filterClass === 'person') return valid.filter((d) => d.classId === 1);
+      return valid;
+    },
+    [filterClass]
   );
 
+  const countDetections = (pred: PredictResponse | null) => {
+    if (!pred?.detections) return { hat: 0, person: 0 };
+    const valid = pred.detections.filter((d) => d.confidence >= VIDEO_CONFIDENCE);
+    return {
+      hat: valid.filter((d) => d.classId === 0).length,
+      person: valid.filter((d) => d.classId === 1).length,
+    };
+  };
+
+  const renderSvgBoxes = (pred: PredictResponse) => {
+    const boxes = filterDetections(pred);
+    return (
+      <svg
+        viewBox={`0 0 ${pred.width} ${pred.height}`}
+        className="analyzed-svg-overlay"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        {boxes.map((box, index) => {
+          const isHat = box.classId === 0;
+          const strokeColor = isHat ? '#059669' : '#dc2626';
+          const fillColor = isHat ? 'rgba(5, 150, 105, 0.16)' : 'rgba(220, 38, 38, 0.16)';
+          const [x1, y1, x2, y2] = box.box;
+          const textY = Math.max(14, y1 - 4);
+          const label = isHat
+            ? `Mũ bảo hộ · ${Math.round(box.confidence * 100)}%`
+            : `Không mũ · ${Math.round(box.confidence * 100)}%`;
+
+          return (
+            <g key={index}>
+              <rect
+                x={x1}
+                y={y1}
+                width={Math.max(0, x2 - x1)}
+                height={Math.max(0, y2 - y1)}
+                fill={fillColor}
+                stroke={strokeColor}
+                strokeWidth="2.5"
+                rx="2"
+              />
+              <text
+                x={x1 + 2}
+                y={textY}
+                fill="#ffffff"
+                fontSize="13"
+                fontWeight="600"
+                fontFamily="system-ui, -apple-system, sans-serif"
+                stroke={strokeColor}
+                strokeWidth="3.2"
+                strokeLinejoin="round"
+                paintOrder="stroke fill"
+              >
+                {label}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    );
+  };
+
+  const v8Counts = countDetections(frame?.v8 ?? null);
+  const v11Counts = countDetections(frame?.v11 ?? null);
+
   return (
-    <div className="vws-root">
-      {/* Header bar matching cool white & slate theme */}
+    <div className="vws-root ws-camera-root">
       <div className="ws-header-compact">
-        <h1 className="ws-header-title">Nhận diện trong video</h1>
+        <h1 className="ws-header-title">Nhận diện mũ bảo hộ</h1>
         <div className="ws-health-dock">
-          {running ? (
-            <span className="ws-health-pill ws-pill-ready">
-              <span className="ws-status-dot dot-ready" aria-hidden="true" />
-              <span>Đang lấy mẫu khung hình</span>
-            </span>
-          ) : (
-            <span className="ws-health-pill ws-pill-idle">
-              <span className="ws-status-dot dot-idle" aria-hidden="true" />
-              <span>{url ? 'Đã tải video · Tạm dừng' : 'Chờ tải tệp video'}</span>
-            </span>
-          )}
+          <div className={`ws-health-pill ${running ? 'ws-pill-ready' : 'ws-pill-idle'}`}>
+            <span className={`ws-status-dot ${running ? 'dot-ready' : 'dot-idle'}`} aria-hidden="true" />
+            <span>{running ? 'Đang phân tích · YOLOv8 & YOLO11' : 'Sẵn sàng · YOLOv8 & YOLO11'}</span>
+          </div>
         </div>
       </div>
 
-      {/* Compact Controls Toolbar (>= 40px touch targets, accessible file input) */}
-      <div className="vws-toolbar-card">
-        <div className="vws-toolbar-group">
-          {/* Source Tabs: Camera | Ảnh | Video */}
-          <div className="ws-tab-group" role="tablist" aria-label="Nguồn nhận diện">
+      {/* Unified Toolbar matching Camera & Ảnh */}
+      <div className="ws-toolbar">
+        <div className="ws-toolbar-left">
+          <div className="ws-source-segmented" role="group" aria-label="Chọn nguồn nhận diện">
             <button
               type="button"
-              role="tab"
-              aria-selected={false}
-              className="ws-tab-btn"
+              className="ws-seg-btn"
+              aria-pressed={false}
               onClick={() => onSourceChange?.('camera')}
             >
-              <Camera size={14} aria-hidden="true" />
-              <span>Camera</span>
+              Camera
             </button>
             <button
               type="button"
-              role="tab"
-              aria-selected={false}
-              className="ws-tab-btn"
+              className="ws-seg-btn"
+              aria-pressed={false}
               onClick={() => onSourceChange?.('image')}
             >
-              <UploadCloud size={14} aria-hidden="true" />
-              <span>Ảnh</span>
+              Ảnh
             </button>
             <button
               type="button"
-              role="tab"
-              aria-selected={true}
-              className="ws-tab-btn is-active"
+              className="ws-seg-btn is-active"
+              aria-pressed={true}
             >
-              <Video size={14} aria-hidden="true" />
-              <span>Video</span>
+              Video
             </button>
           </div>
 
-          {/* Keyboard-accessible File Upload */}
-          <div className="vws-upload-wrapper">
-            <input
-              ref={fileInputRef}
-              id="vws-file-input"
-              type="file"
-              accept="video/mp4,video/webm,video/quicktime"
-              className="vws-sr-only-input"
-              aria-label="Chọn tệp video MP4, WebM hoặc QuickTime tối đa 250 MB"
-              onChange={handleFileChange}
-            />
-            <label
-              htmlFor="vws-file-input"
-              className="vws-file-trigger"
-              title={file ? file.name : 'Chọn video'}
-            >
-              <Upload size={14} aria-hidden="true" />
-              <span>{file ? 'Đổi video' : 'Chọn video'}</span>
-            </label>
-          </div>
-
-          {/* Non-overflowing Filename Badge */}
-          {file && (
-            <div className="vws-file-meta" title={file.name}>
-              <Film size={14} className="vws-file-meta-icon" aria-hidden="true" />
-              <span className="vws-filename">{file.name}</span>
-              <span className="vws-filesize">({(file.size / (1024 * 1024)).toFixed(1)} MB)</span>
-            </div>
-          )}
-
-          {/* Model Selector */}
-          <div className="vws-control-unit">
-            <label htmlFor="vws-model-select" className="vws-control-label">
-              Mô hình
-            </label>
-            <div className="vws-select-wrap">
-              <select
-                id="vws-model-select"
-                aria-label="Mô hình video"
-                className="vws-select"
-                value={model}
-                onChange={event => setModel(event.target.value as DetectionModel)}
-              >
-                <option value="yolov8">YOLOv8n</option>
-                <option value="yolo11">YOLO11n</option>
-              </select>
-              <span className="vws-select-arrow" aria-hidden="true">▾</span>
-            </div>
-          </div>
-
-          {/* Confidence Range Slider */}
-          <div className="vws-control-unit">
-            <div className="vws-conf-box">
-              <label htmlFor="vws-conf-slider" className="vws-control-label">
-                Ngưỡng
-              </label>
-              <input
-                id="vws-conf-slider"
-                aria-label="Ngưỡng video"
-                type="range"
-                min="0.05"
-                max="0.95"
-                step="0.05"
-                value={confidence}
-                onChange={event => setConfidence(Number(event.target.value))}
-                className="vws-slider"
-              />
-              <span className="vws-conf-val">{Math.round(confidence * 100)}%</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Primary Analyze / Pause Button */}
-        <div className="vws-toolbar-group">
+          <input
+            ref={fileInputRef}
+            id="vws-file-input"
+            type="file"
+            accept="video/mp4,video/webm,video/quicktime"
+            style={{ display: 'none' }}
+            aria-label="Chọn tệp video MP4, WebM hoặc QuickTime tối đa 250 MB"
+            onChange={handleFileChange}
+          />
           <button
             type="button"
-            className={`vws-btn ${running ? 'vws-btn-pause' : 'vws-btn-primary'}`}
-            disabled={!url}
-            onClick={handleToggleRunning}
-            aria-label={running ? 'Tạm dừng phân tích' : 'Bắt đầu phân tích video'}
+            className={`ws-btn ${url ? 'ws-btn-outline' : 'ws-btn-primary'}`}
+            onClick={() => fileInputRef.current?.click()}
+            title={file ? file.name : 'Chọn video'}
           >
-            {running ? (
-              <>
-                <Pause size={15} aria-hidden="true" />
-                <span>Tạm dừng</span>
-              </>
-            ) : (
-              <>
-                <Play size={15} aria-hidden="true" />
-                <span>Phân tích video</span>
-              </>
-            )}
+            <Upload size={14} aria-hidden="true" />
+            <span>{file ? 'Đổi video' : 'Chọn video'}</span>
           </button>
+
+          {url && (
+            <button
+              type="button"
+              className={`ws-btn ${running ? 'ws-btn-danger' : 'ws-btn-primary'}`}
+              onClick={handleToggleRunning}
+              aria-label={running ? 'Tạm dừng phân tích' : 'Bắt đầu phân tích video'}
+            >
+              {running ? (
+                <>
+                  <Pause size={14} aria-hidden="true" />
+                  <span>Tạm dừng</span>
+                </>
+              ) : (
+                <>
+                  <Play size={14} fill="currentColor" aria-hidden="true" />
+                  <span>Phân tích video</span>
+                </>
+              )}
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Readable Error Alert Banner */}
       {error && (
-        <div role="alert" className="vws-alert-banner">
-          <div className="vws-alert-body">
-            <AlertTriangle size={18} className="vws-alert-icon" aria-hidden="true" />
-            <span className="vws-alert-text">{error}</span>
+        <div role="alert" className="ws-alert ws-alert-danger">
+          <div className="ws-alert-body">
+            <AlertTriangle size={15} className="ws-alert-icon" aria-hidden="true" />
+            <span>{error}</span>
           </div>
           <button
             type="button"
-            className="vws-alert-dismiss"
+            className="ws-btn ws-btn-sm ws-btn-ghost"
             onClick={() => setError('')}
             aria-label="Đóng thông báo lỗi"
           >
@@ -299,313 +350,242 @@ export const VideoScreen: React.FC<VideoScreenProps> = ({ onSourceChange }) => {
         </div>
       )}
 
-      {/* DOMINANT FROZEN ANALYZED FRAME STAGE (Near top, desktop max-height <= 300px) */}
-      <section className="vws-dominant-stage" aria-label="Khung hình đã phân tích">
-        <div className="vws-stage-viewport">
-          {!url ? (
-            <div className="vws-empty-stage">
-              <div className="vws-empty-icon-wrap" aria-hidden="true">
-                <Film size={26} />
+      {!url ? (
+        <div className="ws-stage-container">
+          <div
+            className="ws-viewport ws-upload-viewport"
+            onClick={() => fileInputRef.current?.click()}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') fileInputRef.current?.click();
+            }}
+          >
+            <div className="ws-stage-empty ws-dropzone-empty">
+              <div className="ws-stage-empty-icon">
+                <Film size={28} aria-hidden="true" />
               </div>
-              <h2 className="vws-empty-title">Chưa có tệp video</h2>
-              <p className="vws-empty-desc">
-                Chọn tệp MP4, WebM hoặc QuickTime (tối đa 250 MB) để bắt đầu phân tích mũ bảo hộ theo từng khung hình.
-              </p>
+              <div className="ws-stage-empty-title">Chưa có tệp video</div>
+              <div className="ws-stage-empty-sub">
+                Chọn tệp MP4, WebM hoặc QuickTime (tối đa 250 MB) để so sánh YOLOv8 &amp; YOLO11.
+              </div>
               <button
                 type="button"
-                className="vws-btn vws-btn-primary vws-btn-sm"
-                onClick={() => fileInputRef.current?.click()}
+                className="ws-btn ws-btn-primary ws-btn-sm"
+                style={{ marginTop: 12 }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  fileInputRef.current?.click();
+                }}
               >
                 <Upload size={14} aria-hidden="true" />
-                <span>Chọn video</span>
+                <span>Chọn video từ máy</span>
               </button>
             </div>
-          ) : frame ? (
-            <div className="vws-analyzed-stage-inner">
-              <img
-                src={frame.url}
-                alt={`Khung hình video tại ${frame.time.toFixed(2)} giây`}
-                className="vws-analyzed-img"
+          </div>
+        </div>
+      ) : (
+        <div className="ws-dual-camera-grid is-triple">
+          {/* Panel 1: Video gốc */}
+          <section className="ws-dual-panel ws-dual-panel-live" aria-label="Video gốc">
+            <header className="ws-dual-panel-header">
+              <div className="ws-dual-panel-title-group">
+                <span className="ws-model-dot is-source" aria-hidden="true" />
+                <h2 className="ws-dual-panel-title">1. Video gốc</h2>
+              </div>
+              <div className="ws-dual-panel-status">
+                <span className={`ws-status-tag ${running ? 'is-live' : 'is-idle'}`}>
+                  <span>{running ? 'LIVE' : 'Tạm dừng'}</span>
+                </span>
+              </div>
+            </header>
+            <div className="ws-viewport ws-dual-viewport">
+              <video
+                ref={video}
+                src={url}
+                controls
+                muted
+                playsInline
+                preload="metadata"
+                className="ws-dual-live-video"
+                aria-label="Trình phát video nguồn"
+                onPlay={() => setRunning(true)}
+                onPause={() => setRunning(false)}
+                onEnded={() => setRunning(false)}
+                onSeeking={() => setRunning(false)}
+                onSeeked={() => {
+                  if (video.current && !video.current.paused) setRunning(true);
+                }}
+                onError={() => {
+                  setRunning(false);
+                  setError('Trình duyệt không giải mã được video. Thử MP4 H.264 hoặc WebM.');
+                }}
               />
-              <svg
-                viewBox={`0 0 ${frame.prediction.width} ${frame.prediction.height}`}
-                className="vws-analyzed-svg"
-                preserveAspectRatio="none"
-              >
-                {frame.prediction.detections.map((box, index) => {
-                  const isHat = box.classId === 0;
-                  const isUncertain = box.classId === 2;
-                  const strokeColor = isHat
-                    ? '#059669'
-                    : isUncertain
-                    ? '#d97706'
-                    : '#dc2626';
-                  const fillColor = isHat
-                    ? 'rgba(5, 150, 105, 0.16)'
-                    : isUncertain
-                    ? 'rgba(217, 119, 6, 0.16)'
-                    : 'rgba(220, 38, 38, 0.16)';
-                  const x = box.box[0];
-                  const y = box.box[1];
-                  const w = box.box[2] - box.box[0];
-                  const h = box.box[3] - box.box[1];
-                  const textY = Math.max(14, y - 4);
-                  const label = isUncertain
-                    ? 'Không xác định'
-                    : isHat
-                    ? `Mũ bảo hộ · YOLO ${Math.round(box.confidence * 100)}%`
-                    : `Không mũ · YOLO ${Math.round(box.confidence * 100)}%`;
+            </div>
+          </section>
 
-                  return (
-                    <g key={index} className="vws-detection-g">
-                      <rect
-                        x={x}
-                        y={y}
-                        width={w}
-                        height={h}
-                        fill={fillColor}
-                        stroke={strokeColor}
-                        strokeWidth="2.5"
-                        rx="2"
-                      />
-                      <text
-                        x={x + 2}
-                        y={textY}
-                        fill="#ffffff"
-                        fontSize="13"
-                        fontWeight="600"
-                        fontFamily="system-ui, -apple-system, sans-serif"
-                        stroke={strokeColor}
-                        strokeWidth="3.2"
-                        strokeLinejoin="round"
-                        paintOrder="stroke fill"
-                      >
-                        {label}
-                      </text>
-                    </g>
-                  );
-                })}
-              </svg>
-
-              {/* Floating metadata dock for frozen frame alignment */}
-              <div className="vws-stage-meta-dock">
-                <span className="vws-stage-pill">
-                  <Clock size={12} aria-hidden="true" />
-                  <span>{frame.time.toFixed(2)}s</span>
-                </span>
-                <span className="vws-stage-pill">
-                  <Cpu size={12} aria-hidden="true" />
-                  <span>{frame.prediction.latencyMs.toFixed(1)} ms</span>
-                </span>
-                {running && (
-                  <span className="vws-stage-pill vws-stage-pill-live">
-                    <span className="vws-live-dot" aria-hidden="true" />
-                    <span>Đang lấy mẫu</span>
+          {/* Panel 2: YOLOv8 */}
+          <section className="ws-dual-panel ws-dual-panel-result" aria-label="Kết quả YOLOv8">
+            <header className="ws-dual-panel-header">
+              <div className="ws-dual-panel-title-group">
+                <span className="ws-model-dot is-v8" aria-hidden="true" />
+                <h2 className="ws-dual-panel-title">2. YOLOv8</h2>
+                {frame?.v8 && (
+                  <span className="ws-dual-latency-badge">
+                    <Clock size={11} aria-hidden="true" />
+                    <span>{frame.v8.latencyMs.toFixed(1)} ms</span>
                   </span>
                 )}
               </div>
-            </div>
-          ) : (
-            <div className="vws-pending-stage">
-              <div className="vws-pending-icon-wrap" aria-hidden="true">
-                {running ? (
-                  <RefreshCw size={24} className="vws-spin" />
+              <div className="ws-dual-panel-status">
+                {frame?.v8 ? (
+                  <div className="ws-panel-counts">
+                    <span className="ws-count-chip is-hat">{v8Counts.hat} mũ</span>
+                    <span className="ws-count-chip is-person">{v8Counts.person} không mũ</span>
+                  </div>
                 ) : (
-                  <Play size={24} />
+                  <span className="ws-status-tag is-idle">
+                    <span>{running ? 'Đang chạy' : 'Sẵn sàng'}</span>
+                  </span>
                 )}
               </div>
-              <h2 className="vws-pending-title">
-                {running ? 'Đang trích xuất và phân tích khung hình...' : 'Sẵn sàng phân tích video'}
-              </h2>
-              <p className="vws-pending-desc">
-                {running
-                  ? 'Khung hình đang được trích xuất trên canvas và gửi tới API backend.'
-                  : 'Bấm nút "Phân tích video" hoặc phát video bên dưới để bắt đầu nhận diện.'}
-              </p>
+            </header>
+            <div className="ws-viewport ws-dual-viewport">
+              {frame ? (
+                <div className="analyzed-frame-box">
+                  <div
+                    className="analyzed-stage-inner"
+                    style={{ aspectRatio: `${frame.v8.width} / ${frame.v8.height}` }}
+                  >
+                    <img
+                      src={frame.url}
+                      alt={`YOLOv8 tại ${frame.time.toFixed(2)}s`}
+                      className="analyzed-img"
+                    />
+                    {renderSvgBoxes(frame.v8)}
+                  </div>
+                </div>
+              ) : (
+                <div className={`ws-stage-empty ${running ? 'is-loading' : ''}`}>
+                  {running ? <div className="ws-pulse-loader" aria-hidden="true" /> : <Play size={26} />}
+                  <div className="ws-stage-empty-title">
+                    {running ? 'Đang trích xuất YOLOv8...' : 'Bấm Phân tích video'}
+                  </div>
+                </div>
+              )}
             </div>
-          )}
+          </section>
+
+          {/* Panel 3: YOLO11 */}
+          <section className="ws-dual-panel ws-dual-panel-result" aria-label="Kết quả YOLO11">
+            <header className="ws-dual-panel-header">
+              <div className="ws-dual-panel-title-group">
+                <span className="ws-model-dot is-v11" aria-hidden="true" />
+                <h2 className="ws-dual-panel-title">3. YOLO11</h2>
+                {frame?.v11 && (
+                  <span className="ws-dual-latency-badge">
+                    <Clock size={11} aria-hidden="true" />
+                    <span>{frame.v11.latencyMs.toFixed(1)} ms</span>
+                  </span>
+                )}
+              </div>
+              <div className="ws-dual-panel-status">
+                {frame?.v11 ? (
+                  <div className="ws-panel-counts">
+                    <span className="ws-count-chip is-hat">{v11Counts.hat} mũ</span>
+                    <span className="ws-count-chip is-person">{v11Counts.person} không mũ</span>
+                  </div>
+                ) : (
+                  <span className="ws-status-tag is-idle">
+                    <span>{running ? 'Đang chạy' : 'Sẵn sàng'}</span>
+                  </span>
+                )}
+              </div>
+            </header>
+            <div className="ws-viewport ws-dual-viewport">
+              {frame?.v11 ? (
+                <div className="analyzed-frame-box">
+                  <div
+                    className="analyzed-stage-inner"
+                    style={{ aspectRatio: `${frame.v11.width} / ${frame.v11.height}` }}
+                  >
+                    <img
+                      src={frame.url}
+                      alt={`YOLO11 tại ${frame.time.toFixed(2)}s`}
+                      className="analyzed-img"
+                    />
+                    {renderSvgBoxes(frame.v11)}
+                  </div>
+                </div>
+              ) : (
+                <div className={`ws-stage-empty ${running ? 'is-loading' : ''}`}>
+                  {running ? <div className="ws-pulse-loader" aria-hidden="true" /> : <Play size={26} />}
+                  <div className="ws-stage-empty-title">
+                    {running ? 'Đang chờ YOLO11...' : 'Bấm Phân tích video'}
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
         </div>
-      </section>
+      )}
 
-      {/* COMPACT PER-FRAME COUNTS STRIP & HONEST SAMPLING CAPTION */}
-      <section className="vws-counts-strip" aria-label="Thống kê khung hình">
-        <div className="vws-counts-group">
-          <div className="vws-count-pill vws-count-hat" title="Số lượng phát hiện có mũ bảo hộ">
-            <HardHat size={16} aria-hidden="true" />
-            <span className="vws-count-label">Có mũ:</span>
-            <strong className="vws-count-val">{frame ? frame.prediction.counts.hat : 0}</strong>
-          </div>
-
-          <div className="vws-count-pill vws-count-person" title="Số lượng phát hiện không đội mũ bảo hộ">
-            <UserX size={16} aria-hidden="true" />
-            <span className="vws-count-label">Không mũ:</span>
-            <strong className="vws-count-val">{frame ? frame.prediction.counts.person : 0}</strong>
-          </div>
-
-          <div
-            className="vws-count-pill vws-count-uncertain"
-            style={{
-              background: '#fffbeb',
-              border: '1px solid #fde68a',
-              color: '#b45309',
-            }}
-            title="Số lượng phát hiện không xác định"
+      {/* Minimalist Filter Strip matching Camera & Ảnh */}
+      <div className="ws-counts-bar">
+        <div className="ws-filter-group" role="group" aria-label="Lọc lớp hiển thị">
+          <span className="ws-filter-prefix">Lọc:</span>
+          <button
+            type="button"
+            className={`ws-filter-btn ${filterClass === 'all' ? 'is-active' : ''}`}
+            onClick={() => setFilterClass('all')}
           >
-            <AlertTriangle size={16} aria-hidden="true" />
-            <span className="vws-count-label">Không xác định:</span>
-            <strong className="vws-count-val">
-              {frame ? (frame.prediction.counts.uncertain ?? 0) : 0}
-            </strong>
-          </div>
-
-          <div className="vws-count-pill vws-count-total" title="Tổng số đối tượng được phát hiện">
-            <CheckCircle2 size={16} aria-hidden="true" />
-            <span className="vws-count-label">Tổng đối tượng:</span>
-            <strong className="vws-count-val">
-              {frame
-                ? frame.prediction.counts.hat +
-                  frame.prediction.counts.person +
-                  (frame.prediction.counts.uncertain ?? 0)
-                : 0}
-            </strong>
-          </div>
-
-          <div
-            className="vws-verifier-badge"
-            title={isVerified ? 'Đã chạy bộ lọc, không bảo đảm mọi dự đoán đúng.' : 'Chưa chạy bộ lọc'}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              fontSize: 12,
-              padding: '4px 8px',
-              borderRadius: 4,
-              background: isVerified ? '#ecfdf5' : '#fffbeb',
-              border: `1px solid ${isVerified ? '#a7f3d0' : '#fde68a'}`,
-              color: isVerified ? '#047857' : '#92400e',
-              fontWeight: 500,
-            }}
+            Tất cả
+          </button>
+          <button
+            type="button"
+            className={`ws-filter-btn ${filterClass === 'hat' ? 'is-active' : ''}`}
+            onClick={() => setFilterClass('hat')}
           >
-            <span
-              style={{
-                width: 6,
-                height: 6,
-                borderRadius: '50%',
-                backgroundColor: isVerified ? '#059669' : '#d97706',
-              }}
-              aria-hidden="true"
-            />
-            <span>{isVerified ? 'Bộ lọc CLIP' : 'Chưa chạy bộ lọc'}</span>
-          </div>
+            Mũ
+          </button>
+          <button
+            type="button"
+            className={`ws-filter-btn ${filterClass === 'person' ? 'is-active' : ''}`}
+            onClick={() => setFilterClass('person')}
+          >
+            Không mũ
+          </button>
         </div>
 
-        {frame && (frame.prediction.counts.uncertain ?? 0) > 0 && (
-          <div
-            className="vws-uncertain-hint"
-            style={{
-              fontSize: 12,
-              color: '#92400e',
-              background: '#fffbeb',
-              border: '1px solid #fde68a',
-              borderRadius: 4,
-              padding: '4px 10px',
-              marginTop: 6,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-            }}
-          >
-            <AlertTriangle size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
-            <span>Không xác định: chưa đủ bằng chứng để kết luận có hoặc không có mũ.</span>
+        {frame && (
+          <div className="ws-counts-group ws-counts-summary-pair" aria-live="polite">
+            <div className="ws-model-count-pill">
+              <span className="ws-model-dot is-v8" aria-hidden="true" />
+              <span className="ws-model-count-name">YOLOv8:</span>
+              <span className="ws-count-chip is-hat">{v8Counts.hat} mũ</span>
+              <span className="ws-count-chip is-person">{v8Counts.person} không mũ</span>
+            </div>
+            {frame.v11 && (
+              <div className="ws-model-count-pill">
+                <span className="ws-model-dot is-v11" aria-hidden="true" />
+                <span className="ws-model-count-name">YOLO11:</span>
+                <span className="ws-count-chip is-hat">{v11Counts.hat} mũ</span>
+                <span className="ws-count-chip is-person">{v11Counts.person} không mũ</span>
+              </div>
+            )}
           </div>
         )}
 
-        <p className="vws-sampled-caption">
-          Kết quả theo từng khung hình được lấy mẫu; không đếm người duy nhất hay đánh giá mọi frame của video. Âm thanh tắt.
-        </p>
-      </section>
-
-      {/* SMALLER COMPANION INPUT PLAYBACK (Native controls fully usable, <video ref> ALWAYS MOUNTED) */}
-      <section className="vws-companion-section" aria-label="Video nguồn phát">
-        <div className="vws-companion-card">
-          <div className="vws-companion-header">
-            <div className="vws-companion-title-group">
-              <Video size={16} className="vws-companion-icon" aria-hidden="true" />
-              <h2 className="vws-companion-title">Video nguồn phát</h2>
-              {file && (
-                <span className="vws-companion-filename" title={file.name}>
-                  · {file.name}
-                </span>
-              )}
-            </div>
-            {url && (
-              <span className="vws-companion-hint">Trình phát có sẵn điều khiển tua & tạm dừng</span>
-            )}
-          </div>
-
-          <div className="vws-companion-player-wrap">
-            <video
-              ref={video}
-              src={url || undefined}
-              controls
-              muted
-              playsInline
-              preload="metadata"
-              className={`vws-companion-video ${!url ? 'vws-video-unloaded' : ''}`}
-              aria-label="Trình phát video nguồn"
-              onPlay={() => setRunning(true)}
-              onPause={() => setRunning(false)}
-              onEnded={() => setRunning(false)}
-              onSeeking={() => setRunning(false)}
-              onSeeked={() => {
-                if (video.current && !video.current.paused) setRunning(true);
-              }}
-              onError={() => {
-                setRunning(false);
-                setError('Trình duyệt không giải mã được video. Thử MP4 H.264 hoặc WebM.');
-              }}
-            />
-
-            {!url && (
-              <div className="vws-companion-empty-placeholder">
-                <Film size={18} aria-hidden="true" />
-                <span>Chưa tải video nguồn. Sử dụng nút "Chọn video" ở thanh điều khiển để tải tệp.</span>
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* Technical & Sampling Principles Disclosure */}
-      <details className="vws-disclosure-container">
-        <summary className="vws-disclosure-summary">
-          <Info size={14} aria-hidden="true" />
-          <span>Cơ chế lấy mẫu và nguyên tắc hoạt động</span>
-        </summary>
-        <div className="vws-disclosure-content">
-          <div className="vws-disclosure-grid">
-            <div className="vws-disclosure-item">
-              <strong>Tần suất lấy mẫu:</strong>
-              <p>
-                Khoảng 250 ms mỗi khung hình khi video đang phát. Tự động tạm dừng lấy mẫu khi người dùng tua hoặc video kết thúc.
-              </p>
-            </div>
-            <div className="vws-disclosure-item">
-              <strong>Tối ưu hóa độ trễ:</strong>
-              <p>
-                Khung hình được thu nhỏ tối đa chiều rộng 960px qua canvas HTML5 cục bộ trước khi nén JPEG (chất lượng 0.85) gửi tới backend API.
-              </p>
-            </div>
-            <div className="vws-disclosure-item">
-              <strong>Đếm theo khung hình:</strong>
-              <p>
-                Chỉ số phản ánh số vùng đầu phát hiện tại thời điểm lấy mẫu đó, không duy trì ID theo dõi xuyên suốt toàn bộ video.
-              </p>
+        {frame && (
+          <div className="ws-latency-dock">
+            <div className="ws-res-item">
+              <span>{frame.time.toFixed(2)}s</span>
             </div>
           </div>
-        </div>
-      </details>
+        )}
+      </div>
     </div>
   );
 };
 
+export default VideoScreen;

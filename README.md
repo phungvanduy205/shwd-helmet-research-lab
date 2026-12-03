@@ -2,6 +2,16 @@
 
 Ứng dụng của Phùng Văn Duy và thực nghiệm mô hình của Triệu Tiến Đạt: **YOLOv8n / YOLO11n**, camera, ảnh, video, train/val/test, so sánh và báo cáo. React + TypeScript cho giao diện; Python + FastAPI + PyTorch/Ultralytics cho ML. Không đăng nhập.
 
+## Tìm nhanh
+
+- Bộ 10k bàn giao: `datasets/Official/SHWD_10K/Train`, `Val`, `Test` (mỗi tập có `images`, `labels`).
+- Mở nhanh: `datasets/Official/Train`, `Val`, `Test`; ảnh có nhãn vẽ sẵn ở `datasets/Official/SHWD_10K/Preview`.
+- Chỉ mở dữ liệu chính thức trong `datasets/Official/SHWD_10K`; các bản thử nghiệm/lịch sử đã đưa vào `Archive/2026-11-12/Datasets`.
+- Ứng dụng: `backend`, `frontend`; công cụ kiểm tra/huấn luyện: `scripts`.
+- Kết quả huấn luyện: `runs`; báo cáo tổng hợp: `docs/reports/PROJECT_HISTORY_MASTER_20261112.md`.
+- Tệp thử nghiệm cũ: `Archive`; đã chuyển ra khỏi thư mục dữ liệu chính thức, không xóa vĩnh viễn.
+- Lịch sử báo cáo trung gian và manifest SHA-256: `Archive/2026-11-12/Reports_History_Consolidated`.
+
 ## Mở ứng dụng
 
 ```powershell
@@ -13,15 +23,18 @@ Mở `http://127.0.0.1:5173`. Backend ở `127.0.0.1:8000`. Setup cần Internet
 
 Nếu đang huấn luyện trên GPU hoặc GPU phản hồi chậm khi chạy pin, có thể mở ứng dụng bằng `start.ps1 -InferenceDevice cpu`. Giao diện ghi rõ CPU; model/trọng số giữ nguyên. Mặc định `auto` để Ultralytics chọn thiết bị; `-InferenceDevice 0` chọn GPU 0. Khi chạy backend trực tiếp, cấu hình tương ứng là biến môi trường `SHWD_INFERENCE_DEVICE=cpu`. Đây là lựa chọn thiết bị suy luận, không đổi thiết bị huấn luyện hoặc benchmark trong báo cáo.
 
-- **Nhận diện / Camera / Ảnh:** bật camera và cấp quyền, hoặc tải JPEG/PNG/WebP tối đa 5 MB/12 MP. Không thu âm. Backend nhận các frame JPEG; kết quả nằm trên đúng ảnh đã phân tích, bên cạnh live preview.
+- **Nhận diện / Camera / Ảnh:** bật camera và cấp quyền, hoặc tải JPEG/PNG/WebP tối đa 5 MB/16 MP. Không thu âm. Backend nhận các frame JPEG; kết quả nằm trên đúng ảnh đã phân tích, bên cạnh live preview.
 - **Nhận diện / Tệp video:** chọn video MP4/WebM, bấm phát hoặc Phân tích video. Video phát tại trình duyệt, tối đa 250 MB; chỉ gửi frame được lấy mẫu, không gửi cả video lên backend. Dừng/đổi nguồn hủy request. Kết quả giữ đúng timestamp của frame, không phủ lên sai frame đang chạy.
-- **Dữ liệu:** thư viện ảnh phân trang kèm nhãn ground truth; đây không phải kết quả model. Phiên bản dữ liệu đang hiển thị có thể khác lượt học bổ sung, xem `docs/reports/RESEARCH_STATUS.md`.
+- **Dữ liệu:** thư viện ảnh phân trang kèm nhãn ground truth; đây không phải kết quả model. Phiên bản dữ liệu và giới hạn đánh giá xem `docs/reports/PROJECT_HISTORY_MASTER_20261112.md`.
 - **Thực nghiệm:** mở Công cụ → Thực nghiệm. Tự đọc tiến độ thật và kết quả đã đánh giá; có loss curves, confusion matrix, ảnh lỗi và tải báo cáo Word khi hoàn tất. Kết quả JSON nhập thêm được lưu riêng trong trình duyệt.
 - **So sánh:** mặc định bản n; chọn train/val/test. Chưa có số liệu thì hiển thị trống, không thay bằng benchmark COCO hay số giả.
 
-## Huấn luyện toàn bộ phần của Đạt
+## Huấn luyện trên bộ chính thức 10k
 
-Dataset giữ nguyên 4.823 train / 1.205 val / 1.514 test. Kiểm tra toàn bộ nhãn, cặp ảnh và dấu vân tay ở `docs/dataset-audit.json`.
+Bộ bàn giao chính thức nằm ở `datasets/Official/SHWD_10K` với `Train` (7.000 ảnh), `Val` (1.500 ảnh), `Test` (1.500 ảnh).
+Mỗi tập có `images` và `labels`. Cấu hình YOLO nằm trong `data.yaml` cùng thư mục.
+Đường dẫn đang dùng trong code vẫn là `datasets/shwd_reviewed_v11`; ảnh, nhãn và phân tập được giữ nguyên, không trộn ảnh thử nghiệm.
+Manifest bàn giao chỉ đổi đường dẫn thư mục; bản nguồn được giữ trong `Provenance`. Kiểm tra toàn bộ cặp ảnh-nhãn, mã băm và hình học YOLO bằng `scripts/verify_official_dataset.py`.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\train_models.ps1 -Epochs 100 -Batch 8 -IncludeTest
@@ -99,7 +112,7 @@ và https://github.com/cocodataset/cocoapi/blob/master/PythonAPI/pycocotools/coc
 
 Repository không chứa dataset, môi trường `.venv`, checkpoint hoặc ảnh camera riêng.
 Các file này vẫn được giữ trên máy huấn luyện. Xem trạng thái dữ liệu, hạn chế
-đánh giá và quy trình làm việc qua GitHub ở `docs/reports/RESEARCH_STATUS.md`.
+đánh giá và quy trình làm việc trong `docs/reports/PROJECT_HISTORY_MASTER_20261112.md`.
 GitHub Actions kiểm tra build và hợp đồng API; huấn luyện GPU là tác vụ riêng.
 
 ### Theo dõi thay đổi chỉ số
@@ -128,3 +141,4 @@ npm run build
 ```
 
 Các kiểm thử hợp đồng API/giao diện không thay cho kết quả đánh giá SHWD. Chưa có trọng số đã đăng ký thì camera/video vẫn xem được nhưng API không tạo dự đoán thay thế.
+

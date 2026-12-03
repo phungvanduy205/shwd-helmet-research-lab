@@ -1,6 +1,8 @@
 """SHWD dataset service providing paginated samples and allowlisted image assets."""
 import csv
+import hashlib
 import io
+import json
 import math
 import threading
 from dataclasses import dataclass
@@ -12,15 +14,194 @@ from fastapi import APIRouter, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from PIL import Image, ImageOps
 
+from backend.reviewed_dataset import validate_reviewed_catalog
+
 DATASET_ROOT = Path(__file__).resolve().parents[1] / "datasets" / "shwd_yolo_v1"
+DEFAULT_DATASET_ROOT = DATASET_ROOT
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png"}
 
 _index_lock = threading.Lock()
+_v6_cache_lock = threading.Lock()
+_v6_validation_cache: dict[tuple, bool] = {}
+
+
+@lru_cache(maxsize=8)
+def _reviewed_catalog_cached(root: str, signature: tuple) -> bool:
+    return validate_reviewed_catalog(Path(root))
+
+
+def _reviewed_catalog_ready(root: Path) -> bool:
+    # Cache against all catalog files so browsing does not reparse 9,000+ rows per image.
+    names = ("manifest.json", "summary.json", "audit.json", "metadata.json",
+             "reports/split_manifest.csv", "reports/image_inventory.csv")
+    try:
+        signature = tuple((p.stat().st_mtime_ns, p.stat().st_size) for p in (root / n for n in names))
+    except OSError:
+        return False
+    return _reviewed_catalog_cached(str(root.resolve()), signature)
+
+
+def _compute_file_sha256(path: Path) -> str:
+    hasher = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(65536):
+            hasher.update(chunk)
+    return hasher.hexdigest().lower()
+
+
+def _validate_v6_catalog_uncached(manifest_path: Path, summary_path: Path, audit_path: Path) -> bool:
+    try:
+        # 1. Audit check
+        audit_raw = audit_path.read_text(encoding="utf-8")
+        audit = json.loads(audit_raw)
+        if not isinstance(audit, dict):
+            return False
+        if audit.get("state") != "passed":
+            return False
+        audit_manifest_sha = audit.get("manifestSha")
+        if not isinstance(audit_manifest_sha, str) or not audit_manifest_sha.strip():
+            return False
+        audit_manifest_sha = audit_manifest_sha.strip().lower()
+
+        # 2. Summary check
+        summary_raw = summary_path.read_text(encoding="utf-8")
+        summary = json.loads(summary_raw)
+        if not isinstance(summary, dict):
+            return False
+        if summary.get("complete") is not True:
+            return False
+        if summary.get("totalImages") != 9000:
+            return False
+        if summary.get("counts") != {"train": 6300, "val": 1350, "test": 1350}:
+            return False
+        summary_manifest_sha = summary.get("manifestSha")
+        if not isinstance(summary_manifest_sha, str) or not summary_manifest_sha.strip():
+            return False
+        summary_manifest_sha = summary_manifest_sha.strip().lower()
+
+        if audit_manifest_sha != summary_manifest_sha:
+            return False
+
+        # 3. Manifest sha256 check
+        actual_manifest_sha = _compute_file_sha256(manifest_path)
+        if actual_manifest_sha != summary_manifest_sha:
+            return False
+
+        # 4. Manifest list content check
+        manifest_raw = manifest_path.read_text(encoding="utf-8")
+        manifest = json.loads(manifest_raw)
+        if not isinstance(manifest, list) or len(manifest) != 9000:
+            return False
+
+        seen_ids: set[str] = set()
+        counts = {"train": 0, "val": 0, "test": 0}
+        for item in manifest:
+            if not isinstance(item, dict):
+                return False
+            item_id = item.get("id")
+            if item_id is None:
+                return False
+            str_id = str(item_id).strip()
+            if not str_id or str_id in seen_ids:
+                return False
+            seen_ids.add(str_id)
+
+            split = item.get("split")
+            if not isinstance(split, str):
+                return False
+            split = split.strip().lower()
+            if split not in counts:
+                return False
+            counts[split] += 1
+
+        if counts != {"train": 6300, "val": 1350, "test": 1350}:
+            return False
+
+        return True
+    except Exception:
+        # Avoid exception leakage for invalid catalog
+        return False
+
+
+def validate_v6_catalog(v6_root: Path) -> bool:
+    """Validate v6 catalog integrity with stat-based caching."""
+    manifest_path = v6_root / "manifest.json"
+    summary_path = v6_root / "summary.json"
+    audit_path = v6_root / "audit.json"
+
+    try:
+        if not (manifest_path.is_file() and summary_path.is_file() and audit_path.is_file()):
+            return False
+
+        m_stat = manifest_path.stat()
+        s_stat = summary_path.stat()
+        a_stat = audit_path.stat()
+        cache_key = (
+            str(v6_root.resolve()),
+            (m_stat.st_mtime_ns, m_stat.st_size),
+            (s_stat.st_mtime_ns, s_stat.st_size),
+            (a_stat.st_mtime_ns, a_stat.st_size),
+        )
+    except OSError:
+        return False
+
+    with _v6_cache_lock:
+        if cache_key in _v6_validation_cache:
+            return _v6_validation_cache[cache_key]
+
+    is_valid = _validate_v6_catalog_uncached(manifest_path, summary_path, audit_path)
+
+    with _v6_cache_lock:
+        _v6_validation_cache[cache_key] = is_valid
+
+    return is_valid
 
 
 def get_dataset_root() -> Path:
     """Return configured dataset root path."""
-    return Path(DATASET_ROOT)
+    current_root = Path(DATASET_ROOT)
+    default_root = Path(DEFAULT_DATASET_ROOT)
+
+    # Explicit DATASET_ROOT overrides preserved without checking automatic v6
+    if current_root != default_root:
+        return current_root
+
+    # Prefer the newest independently audited append-only catalog. Older
+    # reviewed catalogs remain available as immutable fallbacks.
+    reviewed_v11_candidate = default_root.parent / "shwd_reviewed_v11"
+    if _reviewed_catalog_ready(reviewed_v11_candidate):
+        return reviewed_v11_candidate
+
+    reviewed_v10_candidate = default_root.parent / "shwd_reviewed_v10"
+    if _reviewed_catalog_ready(reviewed_v10_candidate):
+        return reviewed_v10_candidate
+
+    reviewed_v9_candidate = default_root.parent / "shwd_reviewed_v9"
+    if _reviewed_catalog_ready(reviewed_v9_candidate):
+        return reviewed_v9_candidate
+
+    reviewed_v8_candidate = default_root.parent / "shwd_reviewed_v8"
+    if _reviewed_catalog_ready(reviewed_v8_candidate):
+        return reviewed_v8_candidate
+
+    reviewed_candidate = default_root.parent / "shwd_reviewed_v7"
+    if _reviewed_catalog_ready(reviewed_candidate):
+        return reviewed_candidate
+
+    v6_candidate = default_root.parent / "shwd_9000_v6"
+    if validate_v6_catalog(v6_candidate):
+        return v6_candidate
+
+    expanded = default_root.parent / "shwd_construction_v4"
+    if (expanded / "audit.json").is_file():
+        try:
+            audit = json.loads((expanded / "audit.json").read_text(encoding="utf-8"))
+            if audit.get("state") == "passed":
+                return expanded
+        except (OSError, ValueError):
+            pass
+
+    return current_root
 
 
 @dataclass(frozen=True)
@@ -145,9 +326,12 @@ def get_thumbnail_bytes(image_path_str: str, mtime_ns: int) -> bytes:
 
 
 def clear_caches() -> None:
-    """Clear index and thumbnail caches."""
+    """Clear index, thumbnail, and catalog validation caches."""
     get_dataset_index.cache_clear()
     get_thumbnail_bytes.cache_clear()
+    _reviewed_catalog_cached.cache_clear()
+    with _v6_cache_lock:
+        _v6_validation_cache.clear()
 
 
 router = APIRouter()

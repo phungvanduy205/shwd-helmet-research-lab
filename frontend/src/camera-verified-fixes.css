@@ -13,7 +13,6 @@
 .ws-camera-root .ws-dual-live-video[style*="display:none"] {
   display: none !important;
 }
-
 /* Dual viewport flex containment */
 .ws-camera-root .ws-dual-viewport {
   position: relative;
@@ -138,6 +137,117 @@
   max-width: 100%;
 }
 
+.ws-inference-summary {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.1fr) minmax(260px, 1.4fr) minmax(220px, 1fr);
+  gap: 12px;
+  align-items: center;
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(180, 83, 9, 0.18);
+  border-radius: 16px;
+  background: linear-gradient(135deg, #fffdf8 0%, #fff7ed 100%);
+  box-shadow: 0 8px 22px rgba(120, 53, 15, 0.06);
+}
+
+.ws-inference-summary__title,
+.ws-inference-summary__metrics,
+.ws-inference-summary__detail {
+  min-width: 0;
+}
+
+.ws-inference-summary__title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: #3f2a1d;
+}
+
+.ws-inference-summary__eyebrow {
+  width: 100%;
+  color: #9a3412;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ws-inference-summary__model {
+  color: #a16207;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.ws-inference-summary__metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ws-inference-summary__metrics div {
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.75);
+}
+
+.ws-inference-summary__metrics span,
+.ws-inference-summary__metrics strong {
+  display: block;
+}
+
+.ws-inference-summary__metrics span {
+  color: #78716c;
+  font-size: 10px;
+}
+
+.ws-inference-summary__metrics strong {
+  margin-top: 2px;
+  color: #431407;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.ws-inference-summary__detail {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ws-inference-chip {
+  padding: 5px 8px;
+  border: 1px solid #fed7aa;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.8);
+  color: #7c2d12;
+  font-size: 11px;
+  line-height: 1.15;
+}
+
+.ws-inference-chip.is-active {
+  border-color: #fdba74;
+  background: #ffedd5;
+  color: #9a3412;
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .ws-inference-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .ws-inference-summary__detail {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 520px) {
+  .ws-inference-summary__metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* Stage panel titles: 16px normal case for legible Vietnamese text */
 .ws-camera-root .ws-dual-panel-title {
   font-size: 16px !important;
@@ -218,4 +328,542 @@
   .ws-camera-root .ws-control-unit {
     flex-wrap: wrap;
   }
+}
+
+/* ==========================================================================
+   6. Webcam Orientation (Mirror Toggle) & Measured Latency Badge
+   ========================================================================== */
+
+/* Scoped mirror toggle button near live camera header */
+.ws-camera-root .ws-mirror-toggle {
+  min-height: 28px !important;
+  height: 28px !important;
+  padding: 0 9px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  line-height: 1 !important;
+  border-radius: 4px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  background: #FFFFFF !important;
+  border: 1px solid #CBD5E1 !important;
+  color: #334155 !important;
+  cursor: pointer !important;
+  box-sizing: border-box !important;
+  transition: all 0.15s ease !important;
+}
+
+.ws-camera-root .ws-mirror-toggle:hover {
+  background: #F1F5F9 !important;
+  color: #0F172A !important;
+  border-color: #94A3B8 !important;
+}
+
+.ws-camera-root .ws-mirror-toggle.is-active,
+.ws-camera-root .ws-mirror-toggle[aria-pressed="true"] {
+  background: #FEF3C7 !important;
+  color: #92400E !important;
+  border-color: #FDE68A !important;
+  font-weight: 600 !important;
+}
+
+.ws-camera-root .ws-mirror-toggle:focus-visible {
+  outline: 2px solid #D97706;
+  outline-offset: 2px;
+}
+
+/* Keep header controls on one clean line on desktop; wrap only on narrow screens. */
+.ws-camera-root .ws-dual-panel-header {
+  flex-wrap: nowrap !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+
+.ws-camera-root .ws-dual-panel-title-group {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+}
+
+.ws-camera-root .ws-dual-panel-status {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  flex-shrink: 0 !important;
+  gap: 8px !important;
+}
+
+@media (max-width: 560px) {
+  .ws-camera-root .ws-dual-panel-header {
+    flex-wrap: wrap !important;
+  }
+}
+
+.ws-camera-root .ws-result-pipeline-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 8px;
+  border: 1px solid #fdba74;
+  border-radius: 999px;
+  background: #fff7ed;
+  color: #9a3412;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.ws-camera-root .ws-status-tag,
+.ws-camera-root .ws-result-pipeline-badge,
+.ws-camera-root .ws-dual-latency-badge {
+  min-height: 28px;
+  box-sizing: border-box;
+  justify-content: center;
+}
+
+/* Keep the overlay and image in one intrinsic aspect-ratio box. */
+.ws-camera-root .ws-upload-viewport.has-analysis .analyzed-stage-inner {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  margin-inline: auto;
+}
+
+.ws-camera-root .ws-upload-viewport.has-analysis .analyzed-stage-inner > .analyzed-img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: fill;
+}
+
+.ws-camera-root .ws-upload-viewport {
+  height: clamp(420px, 70vh, 620px);
+  min-height: 420px;
+  max-height: 620px;
+}
+
+.ws-camera-root .ws-upload-viewport.has-analysis {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: 620px !important;
+  aspect-ratio: var(--analysis-aspect);
+}
+
+.ws-camera-root .ws-upload-viewport.has-analysis .analyzed-frame-box {
+  height: auto;
+  aspect-ratio: var(--analysis-aspect);
+}
+.ws-camera-root .ws-upload-viewport.has-analysis {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  aspect-ratio: auto !important;
+}
+
+.ws-camera-root .analyzed-frame-box {
+  width: 100%;
+  justify-content: center;
+}
+
+/* Capture-to-result latency badge near result header */
+.ws-camera-root .ws-dual-latency-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  font-size: 11px !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+  font-weight: 600 !important;
+  color: #475569 !important;
+  background: #E2E8F0 !important;
+  padding: 2px 7px !important;
+  border-radius: 4px !important;
+  line-height: 1.3 !important;
+}
+
+/* Keep both camera panels on one clean baseline row on desktop. */
+.ws-camera-root .ws-dual-camera-grid .ws-dual-panel-header {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  gap: 8px 12px !important;
+  height: auto !important;
+  min-height: 48px !important;
+  padding: 8px 16px !important;
+  flex-wrap: nowrap !important;
+}
+
+.ws-camera-root .ws-dual-camera-grid .ws-dual-panel-title-group {
+  min-width: 0 !important;
+  width: auto !important;
+  flex: 1 1 auto !important;
+  flex-wrap: nowrap !important;
+  overflow: hidden !important;
+}
+
+.ws-camera-root .ws-dual-camera-grid .ws-dual-panel-title {
+  flex: 0 0 auto !important;
+}
+
+.ws-camera-root .ws-dual-camera-grid .ws-dual-latency-badge {
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  width: auto !important;
+  padding: 2px 8px !important;
+  border-radius: 999px !important;
+  overflow: visible !important;
+  white-space: nowrap !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+.ws-camera-root .ws-dual-camera-grid .ws-dual-panel-status {
+  justify-content: flex-end !important;
+  min-height: 28px !important;
+  width: auto !important;
+  flex: 0 0 auto !important;
+  overflow: visible !important;
+  white-space: nowrap !important;
+  flex-wrap: nowrap !important;
+  gap: 6px !important;
+}
+
+@media (max-width: 640px) {
+  .ws-camera-root .ws-dual-camera-grid .ws-dual-panel-header {
+    flex-wrap: wrap !important;
+  }
+}
+
+.ws-camera-root .ws-dual-camera-grid .ws-dual-panel-status .ws-status-tag,
+.ws-camera-root .ws-dual-camera-grid .ws-dual-panel-status .ws-result-pipeline-badge,
+.ws-camera-root .ws-dual-camera-grid .ws-dual-panel-status .ws-updating-subtle-indicator {
+  flex: 0 0 auto !important;
+}
+
+/* Keep the result badges inside the panel at narrow widths instead of
+   letting the right edge clip the pipeline/count badge. */
+.ws-camera-root .ws-dual-camera-grid .ws-dual-panel-status .ws-result-pipeline-badge,
+.ws-camera-root .ws-dual-camera-grid .ws-dual-panel-status .ws-status-tag,
+.ws-camera-root .ws-dual-camera-grid .ws-dual-panel-status .ws-updating-subtle-indicator {
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+.ws-camera-root .ws-dual-camera-grid .ws-dual-panel-header {
+  min-width: 0 !important;
+}
+
+.ws-camera-root .ws-dual-camera-grid .ws-dual-panel-title-group {
+  min-width: 0 !important;
+}
+
+/* Keep numeric telemetry compact without stretching empty placeholders. */
+.ws-camera-root .ws-latency-dock .ws-verifier-status {
+  width: auto !important;
+  min-width: 0 !important;
+  justify-content: flex-start !important;
+}
+
+.ws-camera-root .ws-latency-dock .ws-latency-item {
+  width: auto !important;
+  min-width: 0 !important;
+  justify-content: flex-start !important;
+  white-space: nowrap !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+.ws-camera-root .ws-latency-dock .ws-res-item {
+  width: auto !important;
+  min-width: 0 !important;
+  white-space: nowrap !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+@media (max-width: 800px) {
+  .ws-camera-root .ws-dual-camera-grid .ws-dual-panel-header {
+    min-height: 76px !important;
+  }
+
+  .ws-camera-root .ws-latency-dock .ws-verifier-status,
+  .ws-camera-root .ws-latency-dock .ws-latency-item,
+  .ws-camera-root .ws-latency-dock .ws-res-item {
+    width: auto !important;
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+  }
+}
+
+/* Final aspect-ratio correction: do not let the shared dual-viewport height
+   rule stretch a portrait/landscape upload into a tall letterbox. */
+.ws-camera-root .ws-upload-viewport.has-analysis .analyzed-frame-box {
+  height: auto !important;
+  aspect-ratio: var(--analysis-aspect) !important;
+  overflow: hidden !important;
+}
+.ws-camera-root .ws-upload-viewport.has-analysis .analyzed-stage-inner {
+  width: min(100%, 560px) !important;
+  height: auto !important;
+  max-height: none !important;
+  aspect-ratio: var(--analysis-aspect) !important;
+  flex: 0 0 auto !important;
+}
+.ws-camera-root .ws-upload-viewport.has-analysis .analyzed-stage-inner > .analyzed-img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: fill !important;
+}
+
+/* Static uploads should size from the image ratio; the shared 16:9 viewport
+   must not add letterbox space above or below the analysed image. */
+.ws-camera-root .ws-upload-viewport.has-analysis,
+.ws-camera-root .ws-upload-viewport.has-analysis .analyzed-frame-box,
+.ws-camera-root .ws-upload-viewport.has-analysis .analyzed-stage-inner {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.ws-camera-root .ws-upload-viewport.has-analysis .analyzed-stage-inner {
+  width: min(100%, 960px) !important;
+}
+
+/* Camera result remains contain-based, but uses the available height to keep
+   the preview and SVG coordinates aligned without horizontal drift. */
+.ws-camera-root .ws-dual-viewport .analyzed-stage-inner {
+  width: auto !important;
+  height: min(100%, 100%) !important;
+  max-width: calc(100% - 20px) !important;
+  max-height: calc(100% - 20px) !important;
+}
+
+/* ==========================================================================\n+   7. Final presentation pass: consistent selectors, media framing and loading\n+   ========================================================================== */
+.ws-camera-root .ws-select-control {
+  min-width: 128px;
+  height: 40px !important;
+  padding: 0 34px 0 12px !important;
+  border: 1px solid #CBD5E1 !important;
+  border-radius: 8px !important;
+  background-color: #FFFFFF !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 10px center !important;
+  color: #0F172A !important;
+  font: 600 14px/1.2 inherit !important;
+  cursor: pointer;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+}
+
+.ws-screen-fallback {
+  min-height: 180px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #475569;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ws-loading-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid #E2E8F0;
+  border-top-color: #D97706;
+  border-radius: 50%;
+  animation: ws-spin 0.8s linear infinite;
+  flex: 0 0 auto;
+}
+
+.ws-camera-root .ws-select-control:focus-visible {
+  outline: 2px solid #D97706;
+  outline-offset: 2px;
+}
+
+.ws-camera-root .ws-source-select-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ws-camera-root .ws-source-segmented {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  gap: 2px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.ws-camera-root .ws-seg-btn {
+  height: 34px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #475569;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.ws-camera-root .ws-seg-btn:hover {
+  color: #0f172a;
+}
+
+.ws-camera-root .ws-seg-btn.is-active {
+  background: #ffffff;
+  color: #b45309;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+.ws-camera-root .ws-source-select {
+  min-width: 132px;
+}
+
+.ws-camera-root .ws-upload-viewport.has-analysis .analyzed-stage-inner,
+.ws-camera-root .ws-dual-viewport .analyzed-stage-inner {
+  width: min(100%, 560px);
+  height: min(100%, 100%);
+  max-width: calc(100% - 28px);
+  max-height: calc(100% - 28px);
+  overflow: hidden;
+  border-radius: 10px;
+  background: #111827;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.18);
+}
+
+.ws-camera-root .ws-upload-viewport.has-analysis .analyzed-stage-inner > .analyzed-img,
+.ws-camera-root .ws-dual-viewport .analyzed-stage-inner > .analyzed-img,
+.ws-camera-root .ws-dual-viewport .analyzed-stage-inner > .analyzed-result-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.ws-camera-root .ws-viewport-overlay-loading {
+  backdrop-filter: blur(3px);
+  background: rgba(15, 23, 42, 0.68);
+  color: #FFFFFF;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ws-camera-root .ws-toolbar .ws-control-unit {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ws-camera-root .ws-toolbar .ws-control-unit .ws-slider {
+  min-width: 150px;
+}
+
+@media (max-width: 640px) {
+  .ws-camera-root .ws-select-control,
+  .ws-camera-root .ws-source-select {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .ws-camera-root .ws-source-select-label,
+  .ws-camera-root .ws-toolbar .ws-control-unit {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .ws-camera-root .ws-toolbar .ws-control-unit .ws-slider {
+    flex: 1 1 auto;
+    min-width: 100px;
+  }
+}
+
+/* Last override wins over the legacy shared stage rules above. Keep the
+   analysed upload at its real aspect ratio and use the available width. */
+.ws-camera-root .ws-upload-viewport.has-analysis {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  aspect-ratio: auto !important;
+}
+.ws-camera-root .ws-upload-viewport.has-analysis .analyzed-frame-box {
+  width: min(100%, 760px) !important;
+  height: auto !important;
+  aspect-ratio: var(--analysis-aspect) !important;
+  margin-inline: auto !important;
+  overflow: hidden !important;
+}
+.ws-camera-root .ws-upload-viewport.has-analysis .analyzed-stage-inner {
+  width: min(100%, 760px) !important;
+  height: auto !important;
+  max-width: 100% !important;
+  max-height: none !important;
+  aspect-ratio: var(--analysis-aspect) !important;
+  flex: 0 0 auto !important;
+}
+.ws-camera-root .ws-upload-viewport.has-analysis .analyzed-stage-inner > .analyzed-img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: fill !important;
+}
+
+/* Triple comparison grid (Original | YOLOv8 | YOLO11) & clean light empty viewport */
+.ws-camera-root .ws-dual-viewport,
+.ws-camera-root .ws-viewport.ws-dual-viewport {
+  background-color: #f3f3ef !important;
+  border-radius: 10px !important;
+}
+
+.ws-camera-root .ws-dual-camera-grid.is-triple {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 14px !important;
+}
+
+@media (max-width: 1023px) {
+  .ws-camera-root .ws-dual-camera-grid.is-triple {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+.ws-camera-root .ws-dual-camera-grid.is-triple .ws-dual-panel {
+  border-radius: 14px !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
+}
+
+.ws-camera-root .ws-dual-camera-grid.is-triple .ws-dual-panel-header {
+  min-height: 48px !important;
+  padding: 8px 12px !important;
+  border-bottom: 1px solid #f1f5f9 !important;
+}
+
+.ws-camera-root .ws-dual-camera-grid.is-triple .ws-dual-panel-title-group {
+  overflow: visible !important;
+  gap: 6px !important;
+}
+
+.ws-camera-root .ws-dual-camera-grid.is-triple .ws-dual-panel-title {
+  font-size: 13.5px !important;
+  white-space: nowrap !important;
+}
+
+.ws-camera-root .ws-dual-camera-grid.is-triple .ws-dual-viewport {
+  height: 360px !important;
+  min-height: 320px !important;
+  max-height: 380px !important;
 }

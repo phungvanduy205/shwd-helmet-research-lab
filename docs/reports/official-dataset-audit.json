@@ -1,0 +1,44 @@
+{
+  "dataset": "D:\\CNTT\\Nam 4 Ki 1\\Học máy\\Project\\datasets\\Official\\SHWD_10K",
+  "expectedImages": 10000,
+  "actualImages": 10000,
+  "splits": {
+    "train": {
+      "images": 7000,
+      "labels": 7000,
+      "missingLabels": 0,
+      "orphanLabels": 0,
+      "hatObjects": 11850,
+      "personObjects": 78184
+    },
+    "val": {
+      "images": 1500,
+      "labels": 1500,
+      "missingLabels": 0,
+      "orphanLabels": 0,
+      "hatObjects": 3105,
+      "personObjects": 19686
+    },
+    "test": {
+      "images": 1500,
+      "labels": 1500,
+      "missingLabels": 0,
+      "orphanLabels": 0,
+      "hatObjects": 2807,
+      "personObjects": 16014
+    }
+  },
+  "manifestSha256": "18d76fb4b828f546c15d97c3d183f5cbf2557901e537e1dd4cf3a2092096be94",
+  "imageAndLabelHashesChecked": 20000,
+  "sourceComparison": {
+    "source": "D:\\CNTT\\Nam 4 Ki 1\\Học máy\\Project\\Archive\\2026-11-12\\Datasets\\Official_Source_V11",
+    "sourceManifestSha256": "fa9bada692f2020edb6de63d2ac2a95b781eba5e063797ce1c2707b01e4c545c",
+    "sameImagesLabelsAndSplits": true
+  },
+  "limitations": [
+    "Technical integrity and annotation geometry only; not a new visual review of every object.",
+    "Exact image duplicates checked; near-duplicate scenes and historic test exposure are not reassessed."
+  ],
+  "errors": [],
+  "status": "PASS"
+}

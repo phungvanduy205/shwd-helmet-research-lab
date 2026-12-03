@@ -2,7 +2,6 @@ import React, { useState, useMemo } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
-  Award,
   ChevronDown,
   Clock,
   Cpu,
@@ -150,9 +149,9 @@ export function formatAge(ageSeconds: number | null | undefined, updatedAt: stri
   if (typeof ageSeconds === 'number' && Number.isFinite(ageSeconds) && ageSeconds >= 0) {
     if (ageSeconds < 5) return 'vừa xong';
     if (ageSeconds < 60) return `${Math.round(ageSeconds)}s trước`;
-    const mins = Math.floor(ageSeconds / 60);
-    const remSec = Math.round(ageSeconds % 60);
-    return `${mins}m ${remSec}s trước`;
+    if (ageSeconds < 3600) return `${Math.round(ageSeconds / 60)} phút trước`;
+    if (ageSeconds < 86400) return `${Math.round(ageSeconds / 3600)} giờ trước`;
+    return `${Math.round(ageSeconds / 86400)} ngày trước`;
   }
   if (updatedAt) {
     try {
@@ -244,7 +243,8 @@ export const TrainingProgress: React.FC<TrainingProgressProps> = ({
   className = '',
 }) => {
   // Retain details open state across polling intervals so user inspection is never interrupted
-  const [historyOpen, setHistoryOpen] = useState(false);
+  // Show the epoch table by default so the measured history is immediately visible.
+  const [historyOpen, setHistoryOpen] = useState(true);
 
   // Deduplicate and sort history by epoch ascending
   const sortedHistory = useMemo(() => {
@@ -276,33 +276,18 @@ export const TrainingProgress: React.FC<TrainingProgressProps> = ({
     return prevCandidates.length > 0 ? prevCandidates[prevCandidates.length - 1] : null;
   }, [sortedHistory, latestEpochNum]);
 
-  // Best observed validation mAP50-95 in history
-  const bestObservedMap5095 = useMemo(() => {
+  // Use one best validation epoch as the displayed checkpoint snapshot. This
+  // keeps P/R/F1/mAP values internally consistent instead of mixing epochs.
+  const bestValidationRow = useMemo(() => {
     if (sortedHistory.length === 0) return null;
-    let best: { epoch: number; value: number } | null = null;
-    for (const r of sortedHistory) {
-      if (isSafeFinite(r.map5095)) {
-        if (!best || r.map5095 > best.value) {
-          best = { epoch: r.epoch, value: r.map5095 };
-        }
-      }
-    }
-    return best;
-  }, [sortedHistory]);
-
-  // Best observed validation F1 in history
-  const bestObservedF1 = useMemo(() => {
-    if (sortedHistory.length === 0) return null;
-    let best: { epoch: number; f1: number; recall: number | null; precision: number | null } | null = null;
-    for (const r of sortedHistory) {
-      const f1 = getEpochF1(r);
-      if (isSafeFinite(f1)) {
-        if (!best || f1 > best.f1) {
-          best = { epoch: r.epoch, f1, recall: r.recall, precision: r.precision };
-        }
-      }
-    }
-    return best;
+    return [...sortedHistory].sort((a, b) => {
+      const aMap = isSafeFinite(a.map5095) ? a.map5095 : -1;
+      const bMap = isSafeFinite(b.map5095) ? b.map5095 : -1;
+      if (bMap !== aMap) return bMap - aMap;
+      const aF1 = getEpochF1(a) ?? -1;
+      const bF1 = getEpochF1(b) ?? -1;
+      return bF1 - aF1;
+    })[0] || null;
   }, [sortedHistory]);
 
   // 1. Placeholder state during initial loading
@@ -337,6 +322,8 @@ export const TrainingProgress: React.FC<TrainingProgressProps> = ({
 
   // Status computation (terminal state completed/failed overrides age-derived stale)
   const isCompleted = training.state === 'completed';
+  const displayedEpoch = isCompleted ? training.completedEpochs : training.epoch;
+  const stoppedEarly = isCompleted && isSafeFinite(training.epochs) && training.completedEpochs < training.epochs;
   const isFailed = training.state === 'failed';
   const isTerminal = isCompleted || isFailed;
   const isStale = !isTerminal && (Boolean(training.stale) || (typeof training.ageSeconds === 'number' && Number.isFinite(training.ageSeconds) && training.ageSeconds > 120));
@@ -351,8 +338,6 @@ export const TrainingProgress: React.FC<TrainingProgressProps> = ({
   const latestValLoss = getEpochValLoss(latestEpochRow);
   const prevValLoss = getEpochValLoss(precedingConsecutiveEpoch);
 
-  const latestF1 = getEpochF1(latestEpochRow);
-  const prevF1 = getEpochF1(precedingConsecutiveEpoch);
 
   // ===========================================================================
   // Mode: COMPACT (Overview Screen)
@@ -367,7 +352,6 @@ export const TrainingProgress: React.FC<TrainingProgressProps> = ({
           <div className="tp-compact-info">
             <div className="tp-compact-title-row">
               <span className="tp-compact-model">{modelDisplay}</span>
-              <span className="tp-badge tp-badge-cpu">{training.device === 'cpu' ? 'CPU' : training.device ? `GPU ${training.device}` : 'Chưa rõ thiết bị'}</span>
               <span className={`tp-badge ${isValidation || isEvaluation ? 'tp-badge-phase-val' : 'tp-badge-phase'}`}>
                 {phaseLabel}
               </span>
@@ -383,13 +367,12 @@ export const TrainingProgress: React.FC<TrainingProgressProps> = ({
             </div>
             <div className="tp-compact-meta-row">
               <span>
-                Epoch <strong>{training.epoch ?? '—'}/{training.epochs ?? '—'}</strong>
-                {training.completedEpochs > 0 && ` (${training.completedEpochs} epoch đã ghi nhận)`}
+                Epoch <strong>{displayedEpoch ?? '—'}/{training.epochs ?? '—'}</strong>
+                {stoppedEarly ? ' · Dừng sớm' : !isCompleted && training.completedEpochs > 0 ? ` (${training.completedEpochs} đã ghi nhận)` : ''}
               </span>
-              <span>·</span>
-              <span>
+              {!isCompleted && <><span>·</span><span>
                 Batch {training.batchIndex ?? '—'}/{training.batchTotal ?? '—'} ({batchPercentDisplay})
-              </span>
+              </span></>}
               <span>·</span>
               <span className="tp-freshness">
                 <Clock size={11} aria-hidden="true" />
@@ -399,7 +382,7 @@ export const TrainingProgress: React.FC<TrainingProgressProps> = ({
           </div>
         </div>
 
-        <div className="tp-compact-center">
+        {!isCompleted && <div className="tp-compact-center">
           <div
             className={`tp-progress-track ${boundedBatchPercent === null ? 'is-indeterminate' : ''}`}
             role="progressbar"
@@ -413,7 +396,7 @@ export const TrainingProgress: React.FC<TrainingProgressProps> = ({
               style={{ width: boundedBatchPercent !== null ? `${boundedBatchPercent}%` : '0%' }}
             />
           </div>
-        </div>
+        </div>}
 
         <div className="tp-compact-right">
           {onNavigateToExperiments && (
@@ -447,7 +430,6 @@ export const TrainingProgress: React.FC<TrainingProgressProps> = ({
             <div className="tp-title-row">
               <span className="tp-model-title">{modelDisplay}</span>
               <div className="tp-badges">
-                <span className="tp-badge tp-badge-cpu">{training.device === 'cpu' ? 'CPU' : training.device ? `GPU ${training.device}` : 'Chưa rõ thiết bị'}</span>
                 <span className={`tp-badge ${isValidation || isEvaluation ? 'tp-badge-phase-val' : 'tp-badge-phase'}`}>
                   {phaseLabel}
                 </span>
@@ -519,7 +501,7 @@ export const TrainingProgress: React.FC<TrainingProgressProps> = ({
           <div className="tp-stat-box">
             <div className="tp-stat-label">Tiến trình Epoch</div>
             <div className="tp-stat-value">
-              {training.epoch !== null ? `Epoch ${training.epoch}` : 'Epoch —'}
+              {displayedEpoch != null ? `Epoch ${displayedEpoch}` : 'Epoch —'}
               <span style={{ fontSize: 13, color: 'var(--text-muted, #64748b)', fontWeight: 400 }}>
                 {training.epochs !== null ? ` / ${training.epochs}` : ''}
               </span>
@@ -543,9 +525,9 @@ export const TrainingProgress: React.FC<TrainingProgressProps> = ({
               </span>
             </div>
             <div className="tp-stat-sub">
-              {typeof training.secondsPerBatch === 'number' && Number.isFinite(training.secondsPerBatch)
-                ? `Tốc độ: ${training.secondsPerBatch.toFixed(2)} s/batch`
-                : isCompleted ? 'Đã kết thúc xử lý batch' : isFailed ? 'Đã dừng do lỗi' : 'Đang đo tốc độ batch'}
+              {isSafeFinite(latestEpochRow?.epochSeconds) && latestEpochRow.epochSeconds > 0
+                ? `Epoch đã hoàn thành: ${latestEpochRow.epochSeconds.toFixed(2)} s/epoch`
+                : isCompleted ? 'Đã kết thúc xử lý batch' : isFailed ? 'Đã dừng do lỗi' : 'Đang đo thời gian epoch'}
             </div>
           </div>
         </div>
@@ -582,10 +564,10 @@ export const TrainingProgress: React.FC<TrainingProgressProps> = ({
             </span>
           </div>
 
-          {typeof training.secondsPerBatch === 'number' && Number.isFinite(training.secondsPerBatch) && (
+          {isSafeFinite(latestEpochRow?.epochSeconds) && latestEpochRow.epochSeconds > 0 && (
             <div className="tp-timing-item">
-              <span className="tp-timing-label">Tốc độ:</span>
-              <span className="tp-timing-value">{training.secondsPerBatch.toFixed(2)} s/batch</span>
+              <span className="tp-timing-label">Epoch đã hoàn thành:</span>
+              <span className="tp-timing-value">{latestEpochRow.epochSeconds.toFixed(2)} s/epoch</span>
             </div>
           )}
         </div>
@@ -659,116 +641,40 @@ export const TrainingProgress: React.FC<TrainingProgressProps> = ({
           </div>
         </div>
 
-        {/* Card B: Latest Validation Metrics (P, R, mAP50, mAP50-95, F1) */}
+        {/* Card B: Best Validation Snapshot (all metrics from one epoch) */}
         <div className="tp-metric-card">
           <div>
             <div className="tp-card-header">
               <span className="tp-card-title">
-                Chỉ số validation gần nhất {latestEpochNum ? `(Epoch ${latestEpochNum})` : ''}
+                Chỉ số validation tốt nhất {bestValidationRow ? `(Epoch ${bestValidationRow.epoch})` : ''}
               </span>
-              <span className="tp-card-subpill">Val set</span>
+              <span className="tp-card-subpill">Best checkpoint</span>
             </div>
             <div className="tp-mini-grid-5">
               <div className="tp-mini-item">
                 <div className="tp-mini-label">Precision</div>
-                <div className="tp-mini-val">{formatPercent(latestEpochRow?.precision, 2)}</div>
-                <div className="tp-mini-delta">
-                  <MetricDelta
-                    current={latestEpochRow?.precision}
-                    previous={precedingConsecutiveEpoch?.precision}
-                    unit="rate"
-                    referenceLabel={precedingConsecutiveEpoch ? `vs E${precedingConsecutiveEpoch.epoch}` : undefined}
-                  />
-                </div>
+                <div className="tp-mini-val">{formatPercent(bestValidationRow?.precision, 2)}</div>
               </div>
               <div className="tp-mini-item">
                 <div className="tp-mini-label">Recall</div>
-                <div className="tp-mini-val">{formatPercent(latestEpochRow?.recall, 2)}</div>
-                <div className="tp-mini-delta">
-                  <MetricDelta
-                    current={latestEpochRow?.recall}
-                    previous={precedingConsecutiveEpoch?.recall}
-                    unit="rate"
-                    referenceLabel={precedingConsecutiveEpoch ? `vs E${precedingConsecutiveEpoch.epoch}` : undefined}
-                  />
-                </div>
+                <div className="tp-mini-val">{formatPercent(bestValidationRow?.recall, 2)}</div>
               </div>
               <div className="tp-mini-item">
                 <div className="tp-mini-label">F1-Score</div>
-                <div className="tp-mini-val">{formatPercent(latestF1, 2)}</div>
-                <div className="tp-mini-delta">
-                  <MetricDelta
-                    current={latestF1}
-                    previous={prevF1}
-                    unit="rate"
-                    referenceLabel={precedingConsecutiveEpoch ? `vs E${precedingConsecutiveEpoch.epoch}` : undefined}
-                  />
-                </div>
+                <div className="tp-mini-val">{formatPercent(getEpochF1(bestValidationRow), 2)}</div>
               </div>
               <div className="tp-mini-item">
                 <div className="tp-mini-label">mAP@50</div>
-                <div className="tp-mini-val">{formatPercent(latestEpochRow?.map50, 2)}</div>
-                <div className="tp-mini-delta">
-                  <MetricDelta
-                    current={latestEpochRow?.map50}
-                    previous={precedingConsecutiveEpoch?.map50}
-                    unit="rate"
-                    referenceLabel={precedingConsecutiveEpoch ? `vs E${precedingConsecutiveEpoch.epoch}` : undefined}
-                  />
-                </div>
+                <div className="tp-mini-val">{formatPercent(bestValidationRow?.map50, 2)}</div>
               </div>
               <div className="tp-mini-item">
                 <div className="tp-mini-label">mAP@50-95</div>
-                <div className="tp-mini-val">{formatPercent(latestEpochRow?.map5095, 2)}</div>
-                <div className="tp-mini-delta">
-                  <MetricDelta
-                    current={latestEpochRow?.map5095}
-                    previous={precedingConsecutiveEpoch?.map5095}
-                    unit="rate"
-                    referenceLabel={precedingConsecutiveEpoch ? `vs E${precedingConsecutiveEpoch.epoch}` : undefined}
-                  />
-                </div>
+                <div className="tp-mini-val">{formatPercent(bestValidationRow?.map5095, 2)}</div>
               </div>
             </div>
           </div>
           <div className="tp-card-caption">
-            Chênh lệch (delta) so sánh với epoch liền kề trong cùng tiến trình huấn luyện.
-          </div>
-        </div>
-
-        {/* Card C: Best Observed Metrics in History */}
-        <div className="tp-metric-card tp-metric-card-best">
-          <div>
-            <div className="tp-card-header">
-              <span className="tp-card-title">
-                <Award size={14} style={{ color: 'var(--ochre-primary, #d97706)', verticalAlign: 'middle', marginRight: 4 }} />
-                Quan sát tốt nhất theo lịch sử epoch
-              </span>
-              <span className="tp-card-subpill">Best Epoch</span>
-            </div>
-            <div className="tp-mini-grid-2">
-              <div className="tp-mini-item tp-mini-item-best">
-                <div className="tp-mini-label">mAP@50-95 tốt nhất</div>
-                <div className="tp-mini-val" style={{ color: 'var(--ochre-primary, #d97706)' }}>
-                  {formatPercent(bestObservedMap5095?.value, 2)}
-                </div>
-                <div className="tp-mini-tag">
-                  {bestObservedMap5095 ? `Epoch #${bestObservedMap5095.epoch}` : '—'}
-                </div>
-              </div>
-              <div className="tp-mini-item tp-mini-item-best">
-                <div className="tp-mini-label">F1 tốt nhất (Val)</div>
-                <div className="tp-mini-val" style={{ color: 'var(--ochre-primary, #d97706)' }}>
-                  {formatPercent(bestObservedF1?.f1, 2)}
-                </div>
-                <div className="tp-mini-tag">
-                  {bestObservedF1 ? `Epoch #${bestObservedF1.epoch} (Recall ${formatPercent(bestObservedF1.recall, 2)})` : '—'}
-                </div>
-              </div>
-            </div>
-          </div>
-          <div className="tp-card-caption">
-            Mốc quan sát từ chuỗi epoch thực nghiệm; đây không đại diện cho ID checkpoint tải xuống.
+            Một snapshot cùng epoch được chọn theo mAP@50-95 cao nhất; đây là số validation, chưa phải kết quả Test hay web.
           </div>
         </div>
       </div>

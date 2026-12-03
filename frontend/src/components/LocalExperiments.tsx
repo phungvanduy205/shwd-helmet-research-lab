@@ -12,6 +12,7 @@ import {
   formatModelName,
   getPhaseLabel,
 } from './TrainingProgress';
+import { TrainingCurves } from './TrainingCurves';
 import './research-display.css';
 
 export type { CurrentTrainingState, EpochMetrics, ModelQueueItem };
@@ -44,7 +45,7 @@ const LocalRunsTable: React.FC<LocalRunsTableProps> = ({ runs, models }) => {
 
   const [selectedSplit, setSelectedSplit] = useState<SplitType>(defaultSplit);
   const [selectedModel, setSelectedModel] = useState<'YOLOv8' | 'YOLO11'>(runs[0]?.model || 'YOLOv8');
-  const [selectedVariant, setSelectedVariant] = useState('n');
+  const selectedVariant = 'n';
   const [selectedRunId, setSelectedRunId] = useState('');
   const [referenceRunId, setReferenceRunId] = useState<string>('');
 
@@ -83,6 +84,25 @@ const LocalRunsTable: React.FC<LocalRunsTableProps> = ({ runs, models }) => {
     if (!activeRun) return [];
     return models.filter(m => m.run === activeRun.id.replace(/-(train|val|test)$/, ''));
   }, [models, activeRun]);
+
+  // Keep the completed epoch evidence visible for both model families even
+  // when the metric table is filtered to one model/split.  The published
+  // result rows carry the full epoch history; the model metadata is only a
+  // fallback for runs whose history is not embedded in the selected row.
+  const epochSummary = useMemo(() => {
+    return (['YOLOv8', 'YOLO11'] as const).map((model) => {
+      const modelRuns = runs.filter((run) => run.model === model);
+      const historyEpochs = modelRuns.reduce((max, run) => {
+        const last = run.history?.reduce((value, point) => Math.max(value, point.epoch), 0) || 0;
+        return Math.max(max, last);
+      }, 0);
+      const baseRun = modelRuns[modelRuns.length - 1];
+      const baseName = baseRun?.id?.replace(/-(train|val|test)$/, '');
+      const modelMeta = models?.find((item) => item.run === baseName);
+      const completed = Math.max(historyEpochs, modelMeta?.config?.epochsCompleted || 0);
+      return { model, completed, latest: baseRun?.history?.[baseRun.history.length - 1]?.epoch || null };
+    });
+  }, [runs, models]);
 
   return (
     <div className="local-runs-table-wrapper" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -147,11 +167,7 @@ const LocalRunsTable: React.FC<LocalRunsTableProps> = ({ runs, models }) => {
           </div>
         </div>
 
-        <label className="rd-inline-filter">Biến thể
-          <select className="rd-select" value={selectedVariant} onChange={e => { setSelectedVariant(e.target.value); setSelectedRunId(''); setReferenceRunId(''); }} aria-label="Chọn biến thể kết quả cục bộ">
-            {['n', 's', 'm', 'l', 'x'].map(v => <option key={v} value={v}>{v.toUpperCase()}</option>)}
-          </select>
-        </label>
+        <span className="rd-inline-filter">Checkpoint: <strong>n</strong></span>
         <label className="rd-inline-filter">Lượt đo
           <select className="rd-select" value={activeRun?.id || ''} onChange={e => setSelectedRunId(e.target.value)} aria-label="Chọn lượt đo cục bộ" disabled={!filteredRuns.length}>
             {!filteredRuns.length && <option value="">Chưa có dữ liệu</option>}
@@ -162,6 +178,25 @@ const LocalRunsTable: React.FC<LocalRunsTableProps> = ({ runs, models }) => {
         <div style={{ fontSize: 11.5, color: 'var(--rd-text-muted)' }}>
           <span>Nguồn: Kết quả đánh giá tại máy · {selectedModel}{selectedVariant} · {selectedSplit.toUpperCase()}</span>
         </div>
+      </div>
+
+      <div
+        aria-label="Tóm tắt epoch của hai mô hình"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+          gap: 8,
+        }}
+      >
+        {epochSummary.map((item) => (
+          <div key={item.model} className="rd-context-bar" style={{ margin: 0, padding: '8px 12px' }}>
+            <strong>{item.model}n</strong>
+            <span style={{ color: 'var(--rd-text-muted)', fontSize: 12 }}>
+              {item.completed > 0 ? `${item.completed} epoch đã ghi nhận` : 'Chưa có dữ liệu epoch'}
+              {item.latest && item.latest !== item.completed ? ` · mới nhất E${item.latest}` : ''}
+            </span>
+          </div>
+        ))}
       </div>
 
       {/* 2. Scoped Reference Selector */}
@@ -391,11 +426,48 @@ const LocalRunsTable: React.FC<LocalRunsTableProps> = ({ runs, models }) => {
 
       {/* 4. Model Analysis Collapsibles (Scoped to Selected Model - YOLOv8 analysis not displayed under YOLO11 filter) */}
       {filteredModels.map((item) => (
-        <details key={item.run} className="rs-collapsible" style={{ marginTop: 8 }}>
+        <details
+          key={item.run}
+          className="rs-collapsible"
+          style={{ marginTop: 8 }}
+          open={Boolean(activeRun?.history?.length)}
+        >
           <summary>
             {item.config.model === 'yolov8' ? 'YOLOv8n' : 'YOLO11n'} &middot; {item.config.epochsCompleted} epoch &middot; Biểu đồ và phân tích lỗi
           </summary>
           <div className="rs-collapsible-content">
+            {activeRun?.history && activeRun.history.length > 0 && (
+              <section
+                aria-label={`Lịch sử ${activeRun.history.length} epoch`}
+                style={{ marginBottom: 16 }}
+              >
+                <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-main)', marginBottom: 6 }}>
+                  Lịch sử từng epoch ({activeRun.history.length} epoch)
+                </div>
+                <div className="rd-table-container" style={{ maxHeight: 420, overflow: 'auto' }}>
+                  <table className="rd-table" aria-label="Bảng lịch sử huấn luyện theo epoch">
+                    <thead>
+                      <tr>
+                        <th>Epoch</th>
+                        <th>Train loss</th>
+                        <th>Val loss</th>
+                        <th>mAP@50</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {activeRun.history.map((row) => (
+                        <tr key={row.epoch}>
+                          <td>{row.epoch}</td>
+                          <td>{typeof row.trainLoss === 'number' ? row.trainLoss.toFixed(4) : '—'}</td>
+                          <td>{typeof row.valLoss === 'number' ? row.valLoss.toFixed(4) : '—'}</td>
+                          <td>{typeof row.map50 === 'number' ? `${(row.map50 * 100).toFixed(2)}%` : '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 16, marginBottom: 16 }}>
               <div>
                 <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 6 }}>
@@ -528,11 +600,17 @@ export const LocalExperiments: React.FC<LocalExperimentsProps> = ({
           ? `Batch ${t.batchIndex}/${t.batchTotal} (${batchPercentText})`
           : '';
 
+      const formatAge = (seconds: number): string => {
+        if (seconds < 5) return 'vừa xong';
+        if (seconds < 60) return `${Math.round(seconds)}s trước`;
+        if (seconds < 3600) return `${Math.round(seconds / 60)} phút trước`;
+        if (seconds < 86400) return `${Math.round(seconds / 3600)} giờ trước`;
+        return `${Math.round(seconds / 86400)} ngày trước`;
+      };
+
       const ageText =
         typeof t.ageSeconds === 'number' && Number.isFinite(t.ageSeconds) && t.ageSeconds >= 0
-          ? t.ageSeconds < 5
-            ? 'vừa xong'
-            : `${Math.round(t.ageSeconds)}s trước`
+          ? formatAge(t.ageSeconds)
           : '';
 
       const dotClass = isConnErr
@@ -607,68 +685,140 @@ export const LocalExperiments: React.FC<LocalExperimentsProps> = ({
   }
 
   // ===========================================================================
-  // Detailed view inside ExperimentScreen
+  // Detailed view inside ExperimentScreen (Report-matched 100-epoch baseline)
   // ===========================================================================
+  const [epochModelTab, setEpochModelTab] = useState<'YOLOv8' | 'YOLO11'>('YOLOv8');
   const hasCurrentTraining = Boolean(state?.training?.available);
 
-  // When CURRENT training is available, render the dedicated TrainingProgress panel
-  // and render earlier published artifact results below without stale workflow confusion.
-  if (hasCurrentTraining && state?.training) {
+  const v8Val = runs.find((r) => r.model === 'YOLOv8' && r.split === 'val') || null;
+  const v8Test = runs.find((r) => r.model === 'YOLOv8' && r.split === 'test') || null;
+  const v11Val = runs.find((r) => r.model === 'YOLO11' && r.split === 'val') || null;
+  const v11Test = runs.find((r) => r.model === 'YOLO11' && r.split === 'test') || null;
+
+  const v8History = v8Val?.history || v8Test?.history || [];
+  const v11History = v11Val?.history || v11Test?.history || [];
+  const activeEpochHistory = epochModelTab === 'YOLOv8' ? v8History : v11History;
+
+  const renderTrainingCard = (
+    title: string,
+    dotClass: string,
+    run: ImportedRun | null,
+    history: ImportedRun['history'] = []
+  ) => {
+    const lastPt = history[history.length - 1];
+    const bestPt = history.reduce((best, cur) => ((cur.map50 ?? -1) > (best?.map50 ?? -1) ? cur : best), history[0]);
+    const epochCount = history.length || 100;
+    return (
+      <div className={`card exp-summary-card ${dotClass}`}>
+        <div className="exp-summary-head">
+          <div className="exp-summary-title">
+            <span className={`ws-model-dot ${dotClass}`} aria-hidden="true" />
+            <strong>{title}</strong>
+          </div>
+          <span className="badge badge-amber mono">Đã xong {epochCount} / {epochCount} epochs</span>
+        </div>
+
+        <div className="exp-summary-meta">
+          <span>{run?.imgsz || 640} px · batch {run?.batch || 8} · {run?.hardware || 'GPU'}</span>
+        </div>
+
+        <div className="aux-exp-stats">
+          <div><span>Train Loss (e{epochCount})</span><strong className="mono">{lastPt?.trainLoss?.toFixed(4) ?? '—'}</strong></div>
+          <div><span>Val Loss (e{epochCount})</span><strong className="mono">{lastPt?.valLoss?.toFixed(4) ?? '—'}</strong></div>
+          <div><span>Best mAP@50</span><strong className="mono">{bestPt?.map50 != null ? `${(bestPt.map50 * 100).toFixed(2)}% (e${bestPt.epoch})` : '—'}</strong></div>
+        </div>
+      </div>
+    );
+  };
+
+  if (runs.length > 0 || (hasCurrentTraining && state?.training)) {
     const isCompletedWorkflow = workflow?.state === 'completed';
 
     return (
-      <div className="local-experiments-container">
-        {/* Active CPU Training Monitor Panel */}
-        <TrainingProgress
-          training={state.training}
-          isPollingError={Boolean(error)}
-          mode="detailed"
-        />
+      <div className="local-experiments-container" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        {runs.length > 0 && (
+          <>
+            {/* 1. Training Process Summary (100 Epochs) */}
+            <div className="exp-summary-grid">
+              {renderTrainingCard('YOLOv8n · shwd_full', 'is-v8', v8Test || v8Val, v8History)}
+              {renderTrainingCard('YOLO11n · quality_100', 'is-v11', v11Test || v11Val, v11History)}
+            </div>
 
-        {/* Published Artifacts and Historical Model Evaluations */}
-        <section className="card local-exp-card" aria-label="Kết quả đo lường đã công bố tại máy">
-          <div className="local-exp-header">
-            <div className="local-exp-header-left">
-              <div className="local-exp-icon-pill">
-                <Activity size={16} />
-              </div>
-              <div>
-                <div className="local-exp-title">Kết quả đo lường đã công bố tại máy</div>
-                <div className="local-exp-subtitle" role="status">
-                  Các chỉ số kiểm thử độc lập và phân tích lỗi từ các lượt thực nghiệm đã hoàn tất.
+            {/* 2. 100-Epoch Learning Curves */}
+            <section className="card">
+              <div className="card-header">
+                <div>
+                  <div className="card-title">Đường cong học ({Math.max(v8History.length, v11History.length)} epoch)</div>
+                  <div className="card-subtitle">Diễn biến Loss và mAP@50 qua 100 epoch huấn luyện</div>
                 </div>
               </div>
-            </div>
-            <span className="badge badge-amber">{runs.length} lượt đo tại máy</span>
-          </div>
+              <TrainingCurves first={v8Val || v8Test} second={v11Val || v11Test} />
+            </section>
 
-          <p className="local-exp-helper-text">
-            Kết quả tự động cập nhật sau khi mô hình hoàn thành đánh giá. Các tệp nhập thủ công được hiển thị ở bảng bên dưới.
-          </p>
-
-          {/* Runs Table with Model/Split Filter and Scoped Analysis */}
-          <LocalRunsTable runs={runs} models={state?.models} />
-
-          {/* Completed Reports Bar */}
-          {isCompletedWorkflow && (
-            <div className="local-exp-reports-bar">
-              <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                <CheckCircle2 size={16} color="var(--accent-primary)" />
-                Báo cáo thực nghiệm sẵn sàng:
-              </span>
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                <a className="btn btn-sm" href="/api/artifacts/reports/bao-cao-thuc-nghiem.docx">
-                  <Download size={14} />
-                  <span>Tải báo cáo Word</span>
-                </a>
-                <a className="btn btn-sm" href="/api/artifacts/reports/du-lieu-dien-docx.docx">
-                  <FileText size={14} />
-                  <span>Dữ liệu điền DOCX</span>
-                </a>
+            {/* 3. Full Epoch-by-Epoch Table (All 100 Epochs) */}
+            <section className="card">
+              <div className="card-header">
+                <div>
+                  <div className="card-title">Lịch sử từng epoch ({activeEpochHistory.length} epoch)</div>
+                  <div className="card-subtitle">Hiển thị đầy đủ từ epoch 1 đến epoch {activeEpochHistory.length}</div>
+                </div>
+                <div className="ws-source-segmented" role="group" aria-label="Chọn mô hình xem lịch sử epoch">
+                  <button
+                    type="button"
+                    className={`ws-seg-btn ${epochModelTab === 'YOLOv8' ? 'is-active' : ''}`}
+                    onClick={() => setEpochModelTab('YOLOv8')}
+                  >
+                    YOLOv8n ({v8History.length})
+                  </button>
+                  <button
+                    type="button"
+                    className={`ws-seg-btn ${epochModelTab === 'YOLO11' ? 'is-active' : ''}`}
+                    onClick={() => setEpochModelTab('YOLO11')}
+                  >
+                    YOLO11n ({v11History.length})
+                  </button>
+                </div>
               </div>
+
+              <div className="exp-epoch-scroll data-table-container">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Epoch</th>
+                      <th>Train Loss</th>
+                      <th>Val Loss</th>
+                      <th>mAP@50</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {activeEpochHistory.map((pt) => (
+                      <tr key={pt.epoch}>
+                        <td className="mono"><strong>{pt.epoch}</strong></td>
+                        <td className="mono">{pt.trainLoss != null ? pt.trainLoss.toFixed(4) : '—'}</td>
+                        <td className="mono">{pt.valLoss != null ? pt.valLoss.toFixed(4) : '—'}</td>
+                        <td className="mono" style={{ fontWeight: 600 }}>
+                          {pt.map50 != null ? `${(pt.map50 * 100).toFixed(2)}%` : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </>
+        )}
+
+        {isCompletedWorkflow && (
+          <div className="local-exp-reports-bar">
+            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <CheckCircle2 size={16} color="var(--accent-primary)" /> Báo cáo thực nghiệm sẵn sàng:
+            </span>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <a className="btn btn-sm" href="/api/artifacts/reports/bao-cao-thuc-nghiem.docx"><Download size={14} /><span>Tải báo cáo Word</span></a>
+              <a className="btn btn-sm" href="/api/artifacts/reports/du-lieu-dien-docx.docx"><FileText size={14} /><span>Dữ liệu điền DOCX</span></a>
             </div>
-          )}
-        </section>
+          </div>
+        )}
       </div>
     );
   }

@@ -1,7 +1,9 @@
 """Post-training test error audit at the application's fixed confidence threshold."""
 import argparse
+import hashlib
 import json
 import statistics
+import sys
 import time
 from pathlib import Path
 
@@ -9,6 +11,8 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 
 def iou(first, second):
@@ -62,7 +66,7 @@ def draw_panel(image, boxes, title):
     return result
 
 
-def benchmark_predict(model, images, imgsz, device):
+def benchmark_predict(model, images, imgsz, device, confidence):
     import torch
     from datetime import datetime, timezone
 
@@ -105,7 +109,7 @@ def benchmark_predict(model, images, imgsz, device):
             if torch.cuda.is_available() and device != "cpu":
                 torch.cuda.synchronize()
             started = time.perf_counter()
-            result = model.predict(image, imgsz=imgsz, conf=0.35, iou=0.7,
+            result = model.predict(image, imgsz=imgsz, conf=confidence, iou=0.7,
                                    max_det=300, rect=False, device=device, verbose=False)[0]
             result.boxes.xyxy.cpu().tolist()
             result.boxes.cls.cpu().tolist()
@@ -131,21 +135,35 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--run", type=Path, required=True)
     parser.add_argument("--device", default="0")
+    parser.add_argument("--confidence", type=float, default=0.35)
     parser.add_argument("--benchmark-only", action="store_true", help="Refresh timing while preserving test error predictions")
     args = parser.parse_args()
+    if not 0.05 <= args.confidence <= 0.95:
+        parser.error("confidence must be between 0.05 and 0.95")
     run = args.run.resolve()
     config = json.loads((run / "shwd-run.json").read_text(encoding="utf-8"))
+    from backend.dataset import get_dataset_root
+    dataset = get_dataset_root().resolve()
+    manifest = dataset / "manifest.json"
+    if not manifest.is_file():
+        raise FileNotFoundError(f"Selected reviewed dataset is incomplete: {dataset}")
+    selected_sha = hashlib.sha256(manifest.read_bytes()).hexdigest().lower()
+    recorded_sha = str(config.get("datasetManifestSha256", "")).lower()
+    if recorded_sha != selected_sha:
+        raise ValueError(
+            "Run and selected dataset do not match; refusing error analysis "
+            f"(run={recorded_sha!r}, selected={selected_sha!r})"
+        )
     import torch
     from ultralytics import YOLO
     model = YOLO(str(run / "weights/best.pt"))
-    dataset = ROOT / "datasets/shwd_yolo_v1"
     images = sorted(path for path in (dataset / "images/test").iterdir() if path.suffix.lower() in (".jpg", ".jpeg", ".png"))
     output = run / "error-analysis"
     output.mkdir(exist_ok=True)
     if args.benchmark_only:
         target = output / "summary.json"
         summary = json.loads(target.read_text(encoding="utf-8"))
-        summary["benchmark"] = benchmark_predict(model, images, config["imgsz"], args.device)
+        summary["benchmark"] = benchmark_predict(model, images, config["imgsz"], args.device, args.confidence)
         from full_workflow import atomic_json
         atomic_json(target, summary)
         print(json.dumps(summary["benchmark"], indent=2))
@@ -155,7 +173,7 @@ def main():
     for start in range(0, len(images), 8):
         paths = images[start:start + 8]
         results = model.predict([str(path) for path in paths], imgsz=config["imgsz"],
-                                conf=0.35, iou=0.7, max_det=300, rect=False, device=args.device, verbose=False)
+                                conf=args.confidence, iou=0.7, max_det=300, rect=False, device=args.device, verbose=False)
         for path, result in zip(paths, results):
             height, width = result.orig_shape
             gt = read_labels(dataset / "labels/test" / f"{path.stem}.txt", width, height)
@@ -178,12 +196,12 @@ def main():
             canvas.paste(right, (left.width, 0))
             row["preview"] = f"case-{index + 1:02d}.jpg"
             canvas.save(output / row["preview"], quality=90)
-    benchmark = benchmark_predict(model, images, config["imgsz"], args.device)
+    benchmark = benchmark_predict(model, images, config["imgsz"], args.device, args.confidence)
     for counts in totals.values():
         counts["precision"] = counts["tp"] / (counts["tp"] + counts["fp"]) if counts["tp"] + counts["fp"] else 0
         counts["recall"] = counts["tp"] / (counts["tp"] + counts["fn"]) if counts["tp"] + counts["fn"] else 0
     summary = {"model": config["model"], "split": "test", "images": len(images),
-               "confidence": 0.35, "matchingIoU": 0.5, "nmsIoU": 0.7, "maxDetections": 300, "rect": False,
+               "confidence": args.confidence, "matchingIoU": 0.5, "nmsIoU": 0.7, "maxDetections": 300, "rect": False,
                "matchingMethod": "greedy confidence-ordered one-to-one, same class; fixed operating point, not AP",
                "perClass": totals, "imagesWithErrors": sum(row["errors"] > 0 for row in rows),
                "worstCases": [{key: value for key, value in row.items() if key not in ("groundTruth", "predictions")} for row in ranked[:8]],

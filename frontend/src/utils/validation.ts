@@ -41,7 +41,7 @@ export function validateImportPayload(text: string, existing: ImportedRun[] = []
     if (!id || ids.has(id)) errors.push(`${path}: ID rỗng hoặc trùng với lượt đã có.`);
     ids.add(id);
     if (raw.model !== 'YOLOv8' && raw.model !== 'YOLO11') errors.push(`${path}: model phải là YOLOv8 hoặc YOLO11.`);
-    if (typeof raw.variant !== 'string' || !['n', 's', 'm', 'l', 'x'].includes(raw.variant)) errors.push(`${path}: variant phải là n/s/m/l/x.`);
+    if (raw.variant !== 'n') errors.push(`${path}: dự án chỉ dùng biến thể n.`);
     if (typeof raw.split !== 'string' || !['train', 'val', 'test'].includes(raw.split)) errors.push(`${path}: split phải là train/val/test.`);
     for (const key of ['imgsz', 'batch'] as const) {
       if (!isInteger(raw[key])) errors.push(`${path}.${key}: phải là số nguyên dương hữu hạn.`);

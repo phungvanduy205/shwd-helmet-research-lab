@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "status": "validated",
+  "scoringProtocol": "clip-category-mean-v1",
+  "clipWeights": "weights/clip/ViT-B-32.pt",
+  "clipSha256": "40d365715913c9da98579312b702a82c18be219cc2a73407c4526f58eba950af",
+  "sourceRevision": "d05afc436d78f1c48dc0dbf8e5980a9d471f35f6",
+  "positivePrompts": [
+    "a photo of a construction worker wearing a hard plastic industrial safety helmet",
+    "a photo of a worker wearing a yellow safety hardhat",
+    "a photo of a worker wearing a white industrial safety helmet",
+    "a photo of a worker wearing a red construction hardhat",
+    "a photo of a worker wearing a blue safety hardhat",
+    "a close up photo of an industrial protective hardhat worn on a head",
+    "a safety helmet worn by a person on a worksite",
+    "a construction hard hat protecting a worker's head"
+  ],
+  "negativePrompts": {
+    "motorcycle_helmet": [
+      "a photo of a person wearing an open face motorcycle helmet with a visor and chin straps",
+      "a photo of a person wearing a half shell motorbike helmet covering the ears",
+      "a photo of a person wearing a scooter riding helmet with a dark sun visor",
+      "a motorcycle helmet with a short sun peak worn by a person",
+      "a photo of a school child wearing a motorcycle helmet with a chin strap on the road",
+      "a school student wearing an open face scooter helmet with ear coverage riding in road traffic",
+      "a photo of a child passenger wearing a motorbike helmet with a sun peak and fastened chin strap",
+      "a school child or student wearing a scooter riding helmet with a visor on a street",
+      "a photo of a child wearing a motorcycle helmet covering the ears and chin strap while riding",
+      "a photo of school children wearing motorcycle helmets with visors while riding a scooter on the road"
+    ],
+    "bicycle_sports_helmet": [
+      "a person wearing a sports safety helmet",
+      "a person wearing a bicycle safety helmet",
+      "a person wearing a skateboarding safety helmet"
+    ],
+    "bare_head": [
+      "a photo of a person's bare head with hair",
+      "a photo of a person with no hat or helmet on their head",
+      "an uncovered bare human head and face"
+    ],
+    "ordinary_baseball_cap": [
+      "a photo of a person wearing an ordinary baseball cap",
+      "a casual fabric baseball hat worn on a head",
+      "a soft baseball cap with a curved visor"
+    ],
+    "wool_hat": [
+      "a photo of a person wearing a knit wool beanie hat",
+      "a soft knitted winter wool hat on a head",
+      "a warm knit ski hat or toque worn on a head"
+    ],
+    "hood": [
+      "a photo of a person with a sweatshirt hood over their head",
+      "a person wearing a hoodie hood covering their head",
+      "a soft fabric jacket hood pulled over the head"
+    ],
+    "turban": [
+      "a photo of a person wearing a traditional fabric turban",
+      "a wrapped cloth turban on a head",
+      "a head covered by a religious or traditional turban"
+    ],
+    "cloth_garment": [
+      "a photo of a piece of cloth draped over a head",
+      "a person with a towel or clothing garment covering their head",
+      "fabric or folded clothes placed on top of a head",
+      "a textile or cloth wrapper covering a person's head"
+    ],
+    "book": [
+      "a photo of a book held over a person's head",
+      "a closed notebook or paper book placed over a head",
+      "a textbook or binder held above the head"
+    ],
+    "cardboard_box": [
+      "a photo of a cardboard box covering a head",
+      "a brown cardboard carton placed over a person's head",
+      "a square paper packaging box worn on a head"
+    ],
+    "bag": [
+      "a photo of a fabric tote bag or grocery bag held over a head",
+      "a plastic shopping bag or sack placed over a head",
+      "a carrier bag held above a person's head"
+    ],
+    "board": [
+      "a photo of a flat wood board held over a person's head",
+      "a person carrying a flat wooden plank or plywood board on their head",
+      "a flat piece of lumber balanced on a head"
+    ],
+    "object_over_head": [
+      "a photo of an everyday household object held over a head",
+      "a makeshift object or container placed over a person's head",
+      "a miscellaneous non-helmet object balanced over a head"
+    ],
+    "detached_helmet": [
+      "a photo of a safety helmet sitting empty on the ground or a table",
+      "an unoccupied detached hardhat without any person or head",
+      "a standalone safety helmet resting on a surface"
+    ]
+  },
+  "negativeCategoryThresholds": {
+    "motorcycle_helmet": 0.01,
+    "bicycle_sports_helmet": 0.0,
+    "detached_helmet": 0.02
+  },
+  "sceneGate": {
+    "category": "motorcycle_helmet",
+    "threshold": 0.0,
+    "rationale": "Record the full-image motorcycle_helmet margin as diagnostic evidence; per-candidate verification is applied regardless of scene margin so a rider in a mixed worksite frame cannot bypass the industrial-hardhat check."
+  },
+  "semanticGateChange": {
+    "date": "2026-10-23",
+    "status": "serving-enabled-incident-fix-validation-limited",
+    "note": "The robust serving path applies this verifier to every hat candidate. It rejects the supplied motorcycle-helmet incident for both YOLOv8 and YOLO11. The crop study retained 95/128 hardhat regions, so this is a serving correction rather than a claim of detector-wide calibration certification.",
+    "servingDefaultOn": true,
+    "activationApproved": false
+  },
+  "threshold": -0.016483962535858154,
+  "cropExpansion": 0.45,
+  "minSide": 16,
+  "calibration": {
+    "source": "docs/model-quality/helmet-verifier-expanded-v2/calibration-frozen.json",
+    "count": 3571,
+    "retentionRule": 0.98,
+    "activationApproved": true,
+    "reason": "All activation gates passed; previous validation249/256, independent test503/512, pipeline86/89, regression16/16, parity,73tests"
+  },
+  "validationEvidence": "docs/model-quality/helmet-verifier-final/acceptance-summary.json",
+  "minPositiveCosine": 0.23189547657966614,
+  "absoluteEvidenceCalibration": {
+    "rule": "minPositiveCosine=sortedoriginaltrainhelmetpositivecosine[floor(N*0.01)]",
+    "trainCalibrationSHA256": "684f9cd815e15282d760891bfa62be336d264d846aa8b6ef5caa562fbc31d519",
+    "count": 3571,
+    "independentEvidence": "docs/model-quality/room-cloth-20261021/fresh-test-absolute-gate.json"
+  },
+  "absoluteEvidenceActivation": {
+    "testsPassed": 80,
+    "freshHelmetRetention": "251/256",
+    "freshBareHeadAccepted": "21/256",
+    "validationEvidence": "docs/model-quality/room-cloth-20261021/pipeline-positive-floor/result.json",
+    "remainingIncident": "Original green-wall detection not reproduced from annotated screenshot; rawcamera input needed; not universal fix"
+  }
+}

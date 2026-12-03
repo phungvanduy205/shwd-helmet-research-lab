@@ -50,3 +50,9 @@ docs/reports/*
 .agents/skills/claude-gemini-workers/**/__pycache__/
 *.tmp
 *.part
+Archive/*
+!Archive/README.md
+.pytest_cache/
+
+artifacts/
+tmp/

@@ -2,11 +2,22 @@ param([ValidateSet('auto','cpu','0')][string]$InferenceDevice = 'auto')
 $ErrorActionPreference = 'Stop'
 $env:PYTHONUTF8 = '1'
 $env:OMP_NUM_THREADS = '4'
-$env:SHWD_INFERENCE_DEVICE = $InferenceDevice
 $projectRoot = $PSScriptRoot
 $env:YOLO_CONFIG_DIR = Join-Path $projectRoot 'backend/ultralytics-settings'
 $projectPython = Join-Path $projectRoot '.venv\Scripts\python.exe'
 if (-not (Test-Path -LiteralPath $projectPython)) { throw 'Run setup.ps1 first.' }
+$resolvedDevice = $InferenceDevice
+if ($resolvedDevice -eq 'auto') {
+    try {
+        $probe = & $projectPython -c "import torch; print('CUDA_AVAILABLE' if torch.cuda.is_available() else 'NO_CUDA')" 2>$null
+        if ($LASTEXITCODE -eq 0 -and ($probe -match 'CUDA_AVAILABLE')) {
+            $resolvedDevice = '0'
+        }
+    } catch {
+        $resolvedDevice = 'auto'
+    }
+}
+$env:SHWD_INFERENCE_DEVICE = $resolvedDevice
 $portCheck = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback,8000)
 try { $portCheck.Start() } catch { throw 'Port 8000 is in use. Stop the previous backend before starting.' }
 finally { $portCheck.Stop() }

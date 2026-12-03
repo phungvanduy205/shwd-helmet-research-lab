@@ -24,12 +24,12 @@ export const ClassImbalanceChart: React.FC = () => {
               Tỷ lệ hộp nhãn: 1 hat : {DATASET_TOTALS.imbalanceRatio} person
             </div>
             <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-              Lớp 0 (hat) chỉ chiếm 7.48% tổng số mẫu gán nhãn, lớp 1 (person) áp đảo với 92.52%.
+              Lớp 0 (hat) chỉ chiếm {DATASET_TOTALS.hatPct.toLocaleString('vi-VN')}% tổng số mẫu gán nhãn, lớp 1 (person) áp đảo với {DATASET_TOTALS.personPct.toLocaleString('vi-VN')}%.
             </div>
           </div>
         </div>
         <div className="mono" style={{ fontSize: 16, fontWeight: 800, color: 'var(--danger-primary)' }}>
-          1 : 12.4
+          1 : {DATASET_TOTALS.imbalanceRatio.toLocaleString('vi-VN')}
         </div>
       </div>
 
@@ -38,7 +38,7 @@ export const ClassImbalanceChart: React.FC = () => {
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, fontSize: 12 }}>
           <span style={{ fontWeight: 600 }}>Tỷ lệ phân bổ Bounding Box thực tế</span>
           <span className="mono" style={{ color: 'var(--text-muted)' }}>
-            Tổng 120.282 bounding box
+            Tổng {DATASET_TOTALS.totalObjects.toLocaleString('vi-VN')} bounding box
           </span>
         </div>
 
@@ -85,7 +85,7 @@ export const ClassImbalanceChart: React.FC = () => {
             }}
             title={`Person: ${DATASET_TOTALS.personObjects.toLocaleString('vi-VN')} (${DATASET_TOTALS.personPct}%)`}
           >
-            Không mũ · 92.52%
+            Không mũ · {DATASET_TOTALS.personPct.toLocaleString('vi-VN')}%
           </div>
         </div>
       </div>
@@ -108,7 +108,7 @@ export const ClassImbalanceChart: React.FC = () => {
                 Lớp 0: hat (Đội mũ)
               </span>
             </div>
-            <span className="badge badge-green">Thiểu số (7.48%)</span>
+            <span className="badge badge-green">Thiểu số ({DATASET_TOTALS.hatPct.toLocaleString('vi-VN')}%)</span>
           </div>
           <div className="mono" style={{ fontSize: 22, fontWeight: 800, color: 'var(--class0-color)' }}>
             {DATASET_TOTALS.hatObjects.toLocaleString('vi-VN')}
@@ -134,7 +134,7 @@ export const ClassImbalanceChart: React.FC = () => {
                 Lớp 1: person (Không đội mũ)
               </span>
             </div>
-            <span className="badge badge-red">Đa số (92.52%)</span>
+            <span className="badge badge-red">Đa số ({DATASET_TOTALS.personPct.toLocaleString('vi-VN')}%)</span>
           </div>
           <div className="mono" style={{ fontSize: 22, fontWeight: 800, color: 'var(--class1-color)' }}>
             {DATASET_TOTALS.personObjects.toLocaleString('vi-VN')}

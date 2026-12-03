@@ -388,16 +388,513 @@
 .rd-epoch-history-wrapper .rd-table-container { max-height: 540px; overflow: auto; }
 .rd-table td:not(:first-child) { font-variant-numeric: tabular-nums; }
 
-@media (max-width: 640px) {
-  .rd-inline-filter { flex-direction: column; align-items: flex-start; width: 100%; }
-  .rd-inline-filter .rd-select { width: 100%; font-size: 16px; }
+/* Keep the comparison surface compact and visually scannable. */
+.comparison-table-shell { border-radius: 12px; }
+.comparison-table { table-layout: fixed; }
+.comparison-table th,
+.comparison-table td { padding: 12px 14px; }
+.comparison-table thead th { vertical-align: bottom; }
+.comparison-table tbody td:nth-child(2),
+.comparison-table tbody td:nth-child(3) {
+  font-size: 1.08rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.comparison-table tbody td:nth-child(4) { white-space: nowrap; }
+.comparison-table tbody tr:hover td { background-color: rgba(217, 119, 6, 0.06); }
+.rs-subtitle { max-width: 34rem; }
+.comparison-screen { min-width: 0; }
+.comparison-source-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; width: 100%; min-width: 0; }
+.comparison-source-header > * { min-width: 0; max-width: 100%; }
+.comparison-screen .rs-header { width: 100%; }
+.comparison-screen .rd-segmented-bar { justify-content: flex-start; }
+.comparison-source-controls { display: flex; align-items: flex-start; justify-content: flex-end; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.comparison-source-select-label { display: inline-flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: 13px; font-weight: 600; }
+.comparison-source-select { min-width: 210px; height: 40px; padding: 0 34px 0 12px; border: 1px solid var(--border-main, #cbd5e1); border-radius: 8px; background: #fff; color: var(--text-main, #0f172a); font: inherit; font-weight: 600; }
+.comparison-source-select:focus-visible { outline: 2px solid var(--accent-primary, #d97706); outline-offset: 2px; }
+.comparison-evidence-strip { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: stretch; margin: 0 0 14px; }
+.comparison-evidence-card { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--border-subtle, #e2e8f0); border-radius: 10px; background: #fff; color: var(--text-muted, #64748b); font-size: 12px; line-height: 1.45; }
+.comparison-evidence-card strong { color: var(--text-main, #0f172a); font-size: 13px; }
+.comparison-evidence-card.is-baseline { border-left: 3px solid #64748b; }
+.comparison-evidence-card.is-supplement { border-left: 3px solid #d97706; background: #fffaf3; }
+.comparison-evidence-kicker { color: var(--text-faint, #94a3b8); font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.comparison-evidence-arrow { align-self: center; color: #d97706; font-size: 20px; font-weight: 700; }
+@media (max-width: 700px) { .comparison-evidence-strip { grid-template-columns: 1fr; } .comparison-evidence-arrow { transform: rotate(90deg); justify-self: center; } }
+.comparison-archive-switcher { position: relative; }
+.comparison-archive-switcher > summary { list-style: none; }
+.comparison-archive-switcher > summary::-webkit-details-marker { display: none; }
+.comparison-archive-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; display: flex; flex-direction: column; min-width: 170px; padding: 4px; gap: 2px; background: var(--rd-bg-card); border: 1px solid var(--rd-border-light); border-radius: 8px; box-shadow: 0 8px 24px rgba(15, 23, 42, .12); }
+.comparison-archive-menu .rd-segmented-btn { justify-content: flex-start; width: 100%; }
+
+/* =============================================================================
+   Research Operations Dashboard: Comparison Surface
+   - First visual block answers which model is better with a compact lead card
+     and two model score cards.
+   - Amber for leader, graphite for other model.
+   - Clear column hierarchy and highlighted better value per row.
+   ============================================================================= */
+
+.comparison-live-progress {
+  min-height: 44px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+.comparison-table-shell {
+  border-radius: 10px;
+  overflow-x: auto;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+
+.comparison-table {
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.comparison-table th,
+.comparison-table td {
+  padding: 10px 14px;
+  vertical-align: middle;
+}
+
+.comparison-table thead th {
+  vertical-align: bottom;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+/* Distinct column header hierarchy */
+.cmp-th-metric {
+  color: var(--rd-text-main);
+  background-color: var(--rd-bg-surface);
+  font-weight: 700;
+}
+
+.cmp-th-y8 {
+  border-top: 3px solid var(--rd-amber-600) !important;
+  background-color: rgba(217, 119, 6, 0.06) !important;
+  color: var(--rd-amber-900) !important;
+  font-weight: 700;
+}
+
+.cmp-th-y11 {
+  border-top: 3px solid #475569 !important;
+  background-color: rgba(71, 85, 105, 0.06) !important;
+  color: #1e293b !important;
+  font-weight: 700;
+}
+
+.cmp-th-delta {
+  background-color: var(--rd-bg-surface);
+  color: var(--rd-text-muted);
+  font-weight: 600;
+}
+
+.comparison-table tbody td:nth-child(2),
+.comparison-table tbody td:nth-child(3) {
+  font-size: 0.98rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.comparison-table tbody td:nth-child(4) {
+  white-space: nowrap;
+}
+
+.comparison-table tbody tr:hover td {
+  background-color: rgba(217, 119, 6, 0.04);
+}
+
+/* Highlight better value per row without wordy prose */
+.cmp-cell-winner {
+  font-weight: 800 !important;
+  background-color: rgba(217, 119, 6, 0.09) !important;
+  color: var(--rd-amber-900) !important;
+  box-shadow: inset 2px 0 0 var(--rd-amber-600);
+}
+
+.cmp-cell-winner-graphite {
+  font-weight: 800 !important;
+  background-color: rgba(71, 85, 105, 0.08) !important;
+  color: #0f172a !important;
+  box-shadow: inset 2px 0 0 #475569;
+}
+
+.cmp-cell-normal {
+  color: var(--rd-text-main);
+}
+
+/* =============================================================================
+   Compact Lead Strip & Model Score Cards
+   Lead card + 2 model cards (Amber leader, graphite other).
+   ============================================================================= */
+
+.cmp-summary-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: stretch;
+  margin: 0 0 14px;
+}
+
+/* 1. Lead card */
+.cmp-summary-lead {
+  min-height: 86px;
+  padding: 12px 14px;
+  border: 1px solid var(--rd-border-light);
+  border-radius: 8px;
+  background: var(--rd-bg-surface);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  box-sizing: border-box;
+}
+
+.cmp-summary-lead.is-leading {
+  border-color: var(--rd-amber-600);
+  background: linear-gradient(180deg, #fffbeb 0%, #ffffff 100%);
+  box-shadow: 0 1px 3px rgba(217, 119, 6, 0.08);
+}
+
+.cmp-summary-lead.is-tied {
+  background: var(--rd-bg-surface);
+  border-color: var(--rd-border);
+}
+
+.cmp-lead-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.cmp-summary-kicker {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--rd-text-muted);
+}
+
+.cmp-lead-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--rd-amber-100);
+  color: var(--rd-amber-900);
+  border: 1px solid var(--rd-amber-200);
+}
+
+.cmp-summary-lead strong {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--rd-text-main);
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.cmp-summary-lead.is-leading strong {
+  color: var(--rd-amber-900);
+}
+
+.cmp-lead-sub {
+  font-size: 11.5px;
+  color: var(--rd-text-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 2. Model Score Cards */
+.cmp-summary-model {
+  min-height: 86px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+/* Amber leader theme */
+.cmp-summary-model.is-leading {
+  border: 1px solid var(--rd-amber-500);
+  border-top: 3px solid var(--rd-amber-600);
+  background: linear-gradient(180deg, #fffbeb 0%, #ffffff 100%);
+  box-shadow: 0 1px 3px rgba(217, 119, 6, 0.1);
+}
+
+/* Graphite theme for non-leading model */
+.cmp-summary-model.is-graphite,
+.cmp-summary-model:not(.is-leading) {
+  border: 1px solid var(--rd-border);
+  border-top: 3px solid #64748b;
+  background: var(--rd-bg-surface);
+}
+
+.cmp-model-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cmp-model-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cmp-model-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--rd-text-main);
+  letter-spacing: -0.01em;
+}
+
+.cmp-summary-model.is-leading .cmp-model-name {
+  color: var(--rd-amber-900);
+}
+
+.cmp-leader-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background-color: var(--rd-amber-100);
+  color: var(--rd-amber-900);
+  border: 1px solid var(--rd-amber-200);
+}
+
+.cmp-model-score {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--rd-text-muted);
+}
+
+.cmp-summary-model.is-leading .cmp-model-score {
+  color: var(--rd-amber-800);
+}
+
+/* Headline metrics grid within model card */
+.cmp-model-headline-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.cmp-headline-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.cmp-headline-lbl {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--rd-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cmp-headline-val {
+  font-family: var(--rd-font-mono);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--rd-text-main);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cmp-summary-model.is-leading .cmp-headline-val {
+  color: var(--rd-amber-900);
+}
+
+/* =============================================================================
+   Small Delta Legend
+   Text + symbols + accessible aria-labels
+   ============================================================================= */
+
+.cmp-legend-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 8px 12px;
+  background: var(--rd-bg-surface);
+  border: 1px solid var(--rd-border-light);
+  border-radius: 6px;
+  font-size: 11.5px;
+  margin-bottom: 10px;
+}
+
+.cmp-legend-formula {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--rd-text-muted);
+  font-weight: 600;
+}
+
+.cmp-legend-formula strong {
+  color: var(--rd-text-main);
+}
+
+.cmp-legend-items {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.cmp-legend-items .md-badge {
+  font-size: 10.5px;
+  padding: 1.5px 6px;
+}
+
+/* Collapsible secondary sections */
+.rs-collapsible {
+  border: 1px solid var(--rd-border-light);
+  border-radius: 8px;
+  background: var(--rd-bg-card);
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+
+.rs-collapsible summary {
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--rd-text-main);
+  cursor: pointer;
+  background: var(--rd-bg-surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  user-select: none;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+.rs-collapsible summary::-webkit-details-marker { display: none; }
+.rs-collapsible summary::after { content: '⌄'; margin-left: 12px; color: var(--rd-accent, #a46600); font-size: 16px; transition: transform 160ms ease; }
+.rs-collapsible[open] summary::after { transform: rotate(180deg); }
+
+.rs-collapsible summary:hover {
+  background: var(--rd-bg-subtle);
+}
+
+.rs-collapsible-content {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* =============================================================================
+   Responsive Layout (1440, 1024, 768, 375)
+   ============================================================================= */
+
+@media (max-width: 1024px) {
+  .cmp-summary-strip {
+    grid-template-columns: minmax(0, 1.1fr) repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
+@media (max-width: 768px) {
+  .rd-inline-filter {
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+  }
+
+  .rd-inline-filter .rd-select {
+    width: 100%;
+    font-size: 16px;
+  }
+
   .rd-context-bar {
     flex-direction: column;
     align-items: flex-start;
   }
 
+  .comparison-table {
+    min-width: 620px;
+  }
+
+  .comparison-table th,
+  .comparison-table td {
+    padding: 8px 10px;
+  }
+
   .rd-pagination-bar {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .cmp-summary-strip {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .cmp-summary-lead {
+    grid-column: 1 / -1;
+    min-height: 72px;
+  }
+  .comparison-source-controls { width: 100%; justify-content: stretch; }
+  .comparison-source-controls .rd-segmented-bar { flex: 1 1 100%; }
+  .comparison-source-controls .rd-segmented-btn { flex: 1 1 0; }
+  .comparison-archive-switcher { flex: 0 0 auto; }
+  .comparison-archive-menu { left: 0; right: auto; }
+}
+
+@media (max-width: 480px) {
+  .cmp-summary-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .cmp-summary-lead {
+    grid-column: 1;
+  }
+
+  .cmp-model-headline-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .cmp-legend-bar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* Reduced motion accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .cmp-summary-model,
+  .cmp-summary-lead,
+  .comparison-table tbody tr,
+  .rs-collapsible summary {
+    transition: none !important;
+    animation: none !important;
   }
 }

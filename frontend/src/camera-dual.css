@@ -225,6 +225,12 @@
   background: #EF4444 !important;
   box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.35) !important;
   flex-shrink: 0 !important;
+  animation: ws-live-pulse 1.2s ease-in-out infinite !important;
+}
+
+@keyframes ws-live-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: .42; transform: scale(.78); }
 }
 
 .ws-camera-root .ws-status-tag.is-ok {
@@ -268,7 +274,7 @@
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  background: #0F172A !important;
+  background: #f3f3ef !important;
   overflow: hidden !important;
 }
 

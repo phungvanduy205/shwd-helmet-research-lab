@@ -190,6 +190,17 @@ def _calc_percent(idx: int | None, total: int | None) -> float | None:
     return round(max(0.0, min(100.0, val)), 1)
 
 
+def _clean_percent(val: Any) -> float | None:
+    """Return a finite progress percentage in the inclusive 0..100 range."""
+    try:
+        number = float(val)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not math.isfinite(number):
+        return None
+    return round(max(0.0, min(100.0, number)), 1)
+
+
 def read_log_tail(log_path: Path, max_bytes: int = MAX_LOG_TAIL_BYTES) -> tuple[str, float | None]:
     """Read up to max_bytes from end of log file without loading the whole file.
 
@@ -230,6 +241,39 @@ def read_log_tail(log_path: Path, max_bytes: int = MAX_LOG_TAIL_BYTES) -> tuple[
         return raw.decode("utf-8", errors="replace"), mtime
     except OSError:
         return "", None
+
+
+def _read_recall_v14_batch_progress(root: Path) -> dict[str, Any]:
+    """Read the newest recall-v14 tqdm line so the web view shows live batches."""
+    artifacts = root / "artifacts"
+    try:
+        logs = [p for p in artifacts.glob("*recall-v14*.log") if p.is_file()]
+        log_path = max(logs, key=lambda p: p.stat().st_mtime) if logs else None
+    except OSError:
+        log_path = None
+    if log_path is None:
+        return {}
+    content, log_mtime = read_log_tail(log_path)
+    for line in reversed(content.splitlines()):
+        clean = ANSI_ESCAPE_PATTERN.sub("", line).strip()
+        match = TRAIN_LINE_PATTERN.match(clean)
+        if not match:
+            continue
+        try:
+            epoch = int(match.group(1))
+            batch_index = int(match.group(7))
+            batch_total = int(match.group(8))
+        except (TypeError, ValueError):
+            continue
+        return {
+            "epoch": epoch,
+            "batchIndex": batch_index,
+            "batchTotal": batch_total,
+            "batchPercent": _calc_percent(batch_index, batch_total),
+            "batchLog": log_path.name,
+            "logMtime": log_mtime,
+        }
+    return {}
 
 
 def _read_sidecar_epoch_metrics(sidecar_path: Path) -> dict[int, dict[str, Any] | None]:
@@ -511,6 +555,147 @@ def _is_model_init_line(line: str, current_model: str | None) -> bool:
     return False
 
 
+def _read_recall_v14_progress(root: Path, now: float | None = None) -> dict[str, Any] | None:
+    """Adapt the live recall-v14 run into the frontend training contract.
+
+    This is deliberately read-only: it consumes the runner's status/results
+    files and never promotes a checkpoint or changes serving configuration.
+    """
+    runs_root = root / "runs"
+    candidates: list[tuple[float, Path, dict[str, Any], str, list[dict[str, Any]]]] = []
+    try:
+        run_dirs = [
+            p for p in runs_root.iterdir()
+            if p.is_dir() and (
+                p.name.startswith("yolov8n_recall_v14_")
+                or p.name.startswith("yolo11n_recall_v14_")
+            )
+        ]
+    except OSError:
+        return None
+    for run_dir in run_dirs:
+        status = read_json_safely(run_dir / "status.json")
+        if not isinstance(status, dict):
+            continue
+        state = str(status.get("state", "")).strip().lower()
+        if state not in {"preflight", "starting", "resuming", "training", "completed", "failed"}:
+            continue
+        try:
+            mtime = (run_dir / "status.json").stat().st_mtime
+        except OSError:
+            mtime = 0.0
+        model_id = normalize_model_id(status.get("model")) or (
+            "yolo11n" if run_dir.name.startswith("yolo11n_") else "yolov8n"
+        )
+        history, _ = parse_results_csv(run_dir / "results.csv")
+        candidates.append((mtime, run_dir, status, model_id, history))
+    if not candidates:
+        return None
+
+    _, run_dir, status, current_model, history = max(candidates, key=lambda item: item[0])
+    total = parse_nonnegative_int(status.get("epochs"), default=50)
+    if total is None or total <= 0:
+        total = 50
+    completed = len(history)
+    raw_epoch = parse_nonnegative_int(status.get("epoch"), default=completed)
+    epoch = max(completed, raw_epoch or 0)
+    raw_state = str(status.get("state", "training")).strip().lower()
+    if raw_state == "completed":
+        state = "completed"
+        phase = "completed"
+    elif raw_state == "failed":
+        state = "failed"
+        phase = "failed"
+    else:
+        state = "running"
+        phase = "training"
+
+    status_path = run_dir / "status.json"
+    try:
+        mtime = status_path.stat().st_mtime
+    except OSError:
+        mtime = None
+    live_batch = _read_recall_v14_batch_progress(root)
+    live_mtime = live_batch.get("logMtime")
+    freshest_mtime = max(value for value in (mtime, live_mtime) if isinstance(value, (int, float))) if any(isinstance(value, (int, float)) for value in (mtime, live_mtime)) else None
+    current_time = time.time() if now is None else float(now)
+    age = max(0.0, round(current_time - freshest_mtime, 1)) if freshest_mtime is not None else None
+    # Epoch validation is written only after each epoch. Allow a full epoch's
+    # normal duration plus a margin before labelling a live run stale.
+    stale = bool(state == "running" and age is not None and age > 900.0)
+    updated_at = status.get("updatedAt")
+    if live_mtime is not None and (mtime is None or live_mtime >= mtime):
+        updated_at = datetime.fromtimestamp(live_mtime, tz=timezone.utc).isoformat()
+    elif not isinstance(updated_at, str) or not updated_at:
+        updated_at = datetime.fromtimestamp(mtime, tz=timezone.utc).isoformat() if mtime is not None else None
+
+    latest = history[-1] if history else None
+    losses = {
+        "box": latest.get("trainBoxLoss") if latest else None,
+        "cls": latest.get("trainClsLoss") if latest else None,
+        "dfl": latest.get("trainDflLoss") if latest else None,
+    }
+    # Expose both model runs in the queue. The newest status is the active
+    # source, while the sibling run remains visible with its own epoch count.
+    model_runs: dict[str, tuple[float, dict[str, Any], list[dict[str, Any]]]] = {}
+    for mtime, _path, m_status, m_id, m_history in candidates:
+        previous = model_runs.get(m_id)
+        if previous is None or mtime >= previous[0]:
+            model_runs[m_id] = (mtime, m_status, m_history)
+
+    models = []
+    for m_id in MODELS:
+        sibling = model_runs.get(m_id)
+        if sibling is None:
+            models.append({"id": m_id, "completedEpochs": 0, "epochs": total, "state": "queued"})
+            continue
+        _sibling_mtime, sibling_status, sibling_history = sibling
+        sibling_state = str(sibling_status.get("state", "training")).strip().lower()
+        sibling_total = parse_nonnegative_int(sibling_status.get("epochs"), default=total) or total
+        if m_id == current_model:
+            queue_state = "active" if state == "running" else "completed" if state == "completed" else "queued"
+        else:
+            queue_state = "completed" if sibling_state == "completed" else "queued"
+        models.append({
+            "id": m_id,
+            "completedEpochs": len(sibling_history),
+            "epochs": sibling_total,
+            "state": queue_state,
+        })
+    warnings: list[str] = []
+    if stale:
+        warnings.append("Tiến độ không cập nhật quá 15 phút; cần kiểm tra tiến trình huấn luyện.")
+    return {
+        "available": True,
+        "experiment": run_dir.name,
+        "state": "stale" if stale else state,
+        "phase": phase,
+        # Return the model belonging to the newest run.  `model_id` is a
+        # loop-local value used while building the sibling queue and can
+        # otherwise leak the last directory's model into the active card.
+        "model": current_model,
+        "device": str(status.get("device") or "0"),
+        "epoch": max(epoch, live_batch.get("epoch") or 0),
+        "epochs": total,
+        "completedEpochs": completed,
+        "batchIndex": parse_nonnegative_int(status.get("batchIndex"), live_batch.get("batchIndex")),
+        "batchTotal": parse_nonnegative_int(status.get("batchTotal"), live_batch.get("batchTotal")),
+        "batchPercent": _clean_percent(status.get("batchPercent")) if status.get("batchPercent") is not None else live_batch.get("batchPercent"),
+        "elapsedSeconds": None,
+        "etaSeconds": None,
+        "secondsPerBatch": latest.get("epochSeconds") if latest else None,
+        "losses": losses,
+        "updatedAt": updated_at,
+        "ageSeconds": age,
+        "stale": stale,
+        "latestMetrics": latest,
+        "history": history,
+        "models": models,
+        "error": clean_error_message(status.get("error")) if raw_state == "failed" else None,
+        "warnings": warnings,
+    }
+
+
 def read_training_progress(
     root: Path,
     experiment_name: str = EXPERIMENT_NAME,
@@ -526,6 +711,13 @@ def read_training_progress(
       latestMetrics, history, models, error
     }
     """
+    # The current recall-v14 runner writes its own status and CSV directly in
+    # runs/. Prefer that authoritative telemetry when present so the web view
+    # follows the actual active experiment instead of the legacy fixture.
+    recall_progress = _read_recall_v14_progress(root, now=now)
+    if recall_progress is not None:
+        return recall_progress
+
     source = read_json_safely(root / "backend" / "training-progress-source.json")
     run_names: dict[str, str] = {}
     selected_source = False
@@ -542,6 +734,31 @@ def read_training_progress(
     status_dir = root / "docs" / "model-quality" / experiment_name
     status_file = status_dir / "status.json"
     status = read_json_safely(status_file)
+
+    # Some training runners write their live status beside each model run
+    # instead of creating the legacy docs/model-quality status directory.
+    # Read that status as a compatibility bridge so the UI can follow the
+    # active run without copying or fabricating telemetry.
+    if (not status or not isinstance(status, dict)) and selected_source:
+        for model_id in reversed(MODELS):
+            run_name = run_names.get(model_id)
+            if not run_name:
+                continue
+            run_status_file = root / "runs" / run_name / "status.json"
+            candidate = read_json_safely(run_status_file)
+            if not isinstance(candidate, dict):
+                continue
+            raw_state = str(candidate.get("state", "training")).strip().lower()
+            status = {
+                "phase": "completed" if raw_state == "completed" else "failed" if raw_state == "failed" else "training",
+                "model": candidate.get("model") or model_id,
+                "epoch": candidate.get("epoch", 0),
+                "total": candidate.get("epochs") or candidate.get("total") or 0,
+                "name": candidate.get("name") or run_name,
+                "error": candidate.get("error"),
+            }
+            status_file = run_status_file
+            break
 
     # Empty default structure if experiment is unavailable
     if not status or not isinstance(status, dict):
@@ -707,6 +924,16 @@ def read_training_progress(
                 log_file = alt1
             elif alt2.is_file():
                 log_file = alt2
+            else:
+                # The v4 runner keeps one shared log in docs/reports.
+                report_candidates = [
+                    root / "docs" / "reports" / f"training-{experiment_name}.log",
+                    root / "docs" / "reports" / f"training-{experiment_name.replace('_', '-')}.log",
+                ]
+                for report_log in report_candidates:
+                    if report_log.is_file():
+                        log_file = report_log
+                        break
 
         log_tail_text, log_mtime = read_log_tail(log_file)
 

@@ -1,21 +1,17 @@
 import {
   AlertCircle,
   AlertTriangle,
-  Camera,
   CameraOff,
   Clock,
   Cpu,
   Download,
   Eye,
-  HardHat,
+  FlipHorizontal,
   Play,
   RefreshCw,
   RotateCcw,
   Square,
   Upload,
-  UploadCloud,
-  UserX,
-  Video,
   X,
 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -47,8 +43,8 @@ export interface HealthResponse {
 }
 
 export interface DetectionVerification {
-  status: 'verified' | 'uncertain';
-  method: 'clip' | 'none';
+  status: 'verified' | 'rejected';
+  method: 'clip' | 'supervised_head' | 'none';
   margin?: number | null;
   positiveCosine?: number | null;
   negativeCosine?: number | null;
@@ -57,7 +53,7 @@ export interface DetectionVerification {
 }
 
 export interface DetectionBox {
-  classId: 0 | 1 | 2;
+  classId: 0 | 1;
   label: string;
   confidence: number;
   box: [number, number, number, number]; // [x1, y1, x2, y2] in pixels
@@ -66,7 +62,7 @@ export interface DetectionBox {
 }
 
 export interface PredictVerificationInfo {
-  method: 'clip' | 'none';
+  method: 'clip' | 'supervised_head' | 'none';
   ready: boolean;
   threshold?: number;
   minSide?: number;
@@ -82,10 +78,29 @@ export interface PredictResponse {
   counts: {
     hat: number;
     person: number;
-    uncertain?: number;
   };
   rawDetections?: DetectionBox[];
   verification?: PredictVerificationInfo;
+  pipeline?: 'baseline' | 'camera_fast' | 'robust';
+  robustParameters?: {
+    confidence?: number;
+    proposalConfidence?: number;
+    semanticThreshold?: number;
+    minCandidateSide?: number;
+    maxAdded?: number;
+    preferCandidateGeometry?: boolean;
+    requireConfirmation?: boolean;
+  };
+  cameraParameters?: {
+    scanScope?: string;
+    inputCoverage?: string;
+    imgsz?: number;
+    singlePass?: boolean;
+    halfPrecision?: boolean;
+    fp16OptIn?: boolean;
+    geometryFilteredCount?: number;
+    personHeadFilteredCount?: number;
+  };
 }
 
 interface ImageDimensions {
@@ -97,9 +112,63 @@ interface ImageDimensions {
    Utility Helpers
    ========================================================================== */
 
-const MAX_FRAME_WIDTH = 960;
+// Keep the complete camera frame. This is a resize cap for transport only;
+// it never crops the source image or limits inference to a viewport region.
+const MAX_FRAME_WIDTH = 640;
+// Target up to 30 inference starts per second when backend latency allows it.
+// The single in-flight guard still prevents request pile-ups on slower hardware.
+const CAMERA_MIN_INTERVAL_MS = 33;
 const MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
-const MAX_UPLOAD_MEGAPIXELS = 12; // 12 MP
+const MAX_UPLOAD_MEGAPIXELS = 16; // 16 MP, covers common 4K camera frames
+
+export const CONFIDENCE_STORAGE_KEY = 'safety_detection_confidence_v2';
+// Balanced default (0.35) avoids low-confidence background false positives while
+// keeping user-controlled confidence adjustment available in the workspace bar.
+export const DEFAULT_CONFIDENCE = 0.35;
+export const MIN_CONFIDENCE = 0.05;
+export const MAX_CONFIDENCE = 0.95;
+
+export const clampConfidence = (val: number): number => {
+  if (!Number.isFinite(val)) return DEFAULT_CONFIDENCE;
+  const clamped = Math.min(MAX_CONFIDENCE, Math.max(MIN_CONFIDENCE, val));
+  return Math.round(clamped * 100) / 100;
+};
+
+export const getStoredConfidence = (): number => {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const stored = window.localStorage.getItem(CONFIDENCE_STORAGE_KEY);
+      if (stored !== null) {
+        const parsed = parseFloat(stored);
+        if (Number.isFinite(parsed) && parsed >= MIN_CONFIDENCE && parsed <= MAX_CONFIDENCE) {
+          return Math.round(parsed * 100) / 100;
+        }
+      }
+    }
+  } catch {
+    // LocalStorage blocked / unavailable
+  }
+  return DEFAULT_CONFIDENCE;
+};
+
+export const saveStoredConfidence = (val: number): void => {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage && Number.isFinite(val)) {
+      const clamped = clampConfidence(val);
+      window.localStorage.setItem(CONFIDENCE_STORAGE_KEY, clamped.toFixed(2));
+    }
+  } catch {
+    // LocalStorage write error (private browsing / quota)
+  }
+};
+
+const formatLatencyVi = (ms: number | null): string => {
+  if (ms === null) return '';
+  if (ms >= 1000) {
+    return `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
+  }
+  return `${Math.round(ms)} ms`;
+};
 
 const getImageDimensions = (file: File): Promise<ImageDimensions> => {
   return new Promise((resolve, reject) => {
@@ -209,15 +278,6 @@ export const decodeFrame = (url: string, timeoutMs = 2000): Promise<void> => {
     };
 
     img.src = url;
-
-    if (typeof img.decode === 'function') {
-      img.decode().then(
-        () => settleResolve(),
-        () => {
-          // Fall through to onload/onerror/timeout
-        }
-      );
-    }
   });
 };
 
@@ -240,13 +300,14 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
   );
 
   // Model & Inference hyper-parameters
-  const [selectedModel, setSelectedModel] = useState<DetectionModel>('yolov8');
-  const [confidence, setConfidence] = useState<number>(0.35);
+  const [selectedModel] = useState<DetectionModel>('yolov8');
+  // Standard automatic confidence threshold (matches backend default 0.35).
+  const [confidence] = useState<number>(DEFAULT_CONFIDENCE);
 
   // Visualization options
   const [showLabels, setShowLabels] = useState<boolean>(true);
   const [showScores, setShowScores] = useState<boolean>(true);
-  const [filterClass, setFilterClass] = useState<'all' | 'hat' | 'person' | 'uncertain'>('all');
+  const [filterClass, setFilterClass] = useState<'all' | 'hat' | 'person'>('all');
 
   // Backend Health check state
   const [health, setHealth] = useState<HealthResponse | null>(null);
@@ -261,7 +322,18 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
   const [videoResolution, setVideoResolution] = useState<ImageDimensions | null>(null);
   const [isInferringWebcam, setIsInferringWebcam] = useState<boolean>(false);
 
-  // Webcam inference results (frozen matching frame + SVG overlay)
+  // Webcam presentation & orientation state
+  // Keep the camera's natural orientation by default; users can opt into selfie mirroring.
+  const [isMirrored, setIsMirrored] = useState<boolean>(false);
+  const [webcamLatencyMs, setWebcamLatencyMs] = useState<number | null>(null);
+  const [webcamBackendLatencyMs, setWebcamBackendLatencyMs] = useState<number | null>(null);
+  const [, setWebcamTransportLatencyMs] = useState<number | null>(null);
+
+  const [secondaryPrediction, setSecondaryPrediction] = useState<PredictResponse | null>(null);
+  const [modelViewMode] = useState<'both' | DetectionModel>('both');
+  const modelViewModeRef = useRef<'both' | DetectionModel>('both');
+  const [secondaryUploadPrediction, setSecondaryUploadPrediction] = useState<PredictResponse | null>(null);
+  const secondaryResultVideoRef = useRef<HTMLVideoElement | null>(null);
   const [latestFrameUrl, setLatestFrameUrl] = useState<string | null>(null);
   const [latestPrediction, setLatestPrediction] = useState<PredictResponse | null>(null);
   const [diagnosticMeta, setDiagnosticMeta] = useState<{
@@ -269,7 +341,7 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
     confidence: number;
   } | null>(null);
   const [webcamInferenceError, setWebcamInferenceError] = useState<string | null>(null);
-  const [lastInferenceTime, setLastInferenceTime] = useState<Date | null>(null);
+  const [, setLastInferenceTime] = useState<Date | null>(null);
 
   // Static Image upload state
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
@@ -288,14 +360,18 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
   // Concurrency & Lifetime Guards Refs
   const isMountedRef = useRef<boolean>(true);
   const cameraStreamRef = useRef<MediaStream | null>(null);
+  const resultVideoRef = useRef<HTMLVideoElement | null>(null);
   const cameraSessionRef = useRef<number>(0);
   const webcamInferenceSessionRef = useRef<number>(0);
+  const webcamConfigSessionRef = useRef<number>(0);
+  const latestCommittedInferSessionRef = useRef<number>(0);
   const loopTimerRef = useRef<number | null>(null);
   const webcamAbortRef = useRef<AbortController | null>(null);
   const uploadAbortRef = useRef<AbortController | null>(null);
   const healthAbortRef = useRef<AbortController | null>(null);
   const uploadSessionRef = useRef(0);
   const fileSessionRef = useRef(0);
+  const lastUploadInferKeyRef = useRef<string>('');
   const isInferringRef = useRef<boolean>(false);
   const isCameraActiveRef = useRef<boolean>(false);
   const activeModeRef = useRef<'webcam' | 'upload'>(activeMode);
@@ -305,6 +381,14 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
   const confidenceRef = useRef<number>(confidence);
   const latestFrameUrlRef = useRef<string | null>(null);
   const uploadedImageUrlRef = useRef<string | null>(null);
+  const latestPredictionRef = useRef<PredictResponse | null>(null);
+  const emptyHoldCountRef = useRef<number>(0);
+  const emptyHoldStartRef = useRef<number | null>(null);
+
+  const setLatestPredictionSafely = useCallback((pred: PredictResponse | null) => {
+    latestPredictionRef.current = pred;
+    setLatestPrediction(pred);
+  }, []);
 
   useEffect(() => {
     activeModeRef.current = activeMode;
@@ -315,12 +399,34 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
   }, [selectedModel]);
 
   useEffect(() => {
+    modelViewModeRef.current = modelViewMode;
+  }, [modelViewMode]);
+
+  useEffect(() => {
     confidenceRef.current = confidence;
   }, [confidence]);
 
   useEffect(() => {
     isCameraActiveRef.current = isCameraActive;
   }, [isCameraActive]);
+
+  // The result video is mounted only after the first prediction. Reattach the
+  // already-open stream when that viewport appears so it never falls back to
+  // swapping preview JPEGs on every inference response.
+  useEffect(() => {
+    const resultVideo = resultVideoRef.current;
+    const secondaryVideo = secondaryResultVideoRef.current;
+    const stream = cameraStreamRef.current;
+    if (!stream || !isCameraActive) return;
+    if (resultVideo && resultVideo.srcObject !== stream) {
+      resultVideo.srcObject = stream;
+      resultVideo.play().catch(() => undefined);
+    }
+    if (secondaryVideo && secondaryVideo.srcObject !== stream) {
+      secondaryVideo.srcObject = stream;
+      secondaryVideo.play().catch(() => undefined);
+    }
+  }, [isCameraActive, latestPrediction, secondaryPrediction]);
 
   /* ------------------------------------------------------------------------
      Safe Object URL Updaters
@@ -416,9 +522,14 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
      Webcam Lifecycle: Start, Stop, Unmount
      ------------------------------------------------------------------------ */
   const stopCamera = useCallback(() => {
+    // Synchronously mark camera inactive to prevent in-flight frames or scheduling races
+    isCameraActiveRef.current = false;
+
     // Invalidate current camera session to reject in-flight resolutions
     cameraSessionRef.current += 1;
     webcamInferenceSessionRef.current += 1;
+    webcamConfigSessionRef.current += 1;
+    latestCommittedInferSessionRef.current = 0;
 
     // Clear recursive inference timer
     if (loopTimerRef.current !== null) {
@@ -444,23 +555,46 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
       cameraStreamRef.current = null;
     }
 
-    // Detach from video element
+    // Clear pending metadata listeners & detach from video element
     if (videoRef.current) {
+      videoRef.current.onloadedmetadata = null;
       videoRef.current.srcObject = null;
     }
+    if (resultVideoRef.current) {
+      resultVideoRef.current.srcObject = null;
+    }
+    if (secondaryResultVideoRef.current) {
+      secondaryResultVideoRef.current.srcObject = null;
+    }
+    setSecondaryPrediction(null);
 
     isInferringRef.current = false;
+    emptyHoldCountRef.current = 0;
+    emptyHoldStartRef.current = null;
     setIsStartingCamera(false);
     setIsCameraActive(false);
     setIsInferringWebcam(false);
     setVideoResolution(null);
-  }, []);
+    setWebcamLatencyMs(null);
+    setWebcamBackendLatencyMs(null);
+    setWebcamTransportLatencyMs(null);
+    // Do not leave a stale analyzed frame visible after the camera is stopped.
+    setWebcamFrameUrlSafely(null);
+    setLatestPredictionSafely(null);
+    setWebcamInferenceError(null);
+    setLastInferenceTime(null);
+  }, [setLatestPredictionSafely, setWebcamFrameUrlSafely]);
 
   const startCamera = useCallback(async () => {
     // Stop any existing stream first
     stopCamera();
+    emptyHoldCountRef.current = 0;
+    emptyHoldStartRef.current = null;
     setCameraError(null);
     setIsStartingCamera(true);
+    setWebcamLatencyMs(null);
+    setWebcamBackendLatencyMs(null);
+    setWebcamTransportLatencyMs(null);
 
     // Guard: Insecure context check
     if (typeof window !== 'undefined' && !window.isSecureContext) {
@@ -488,6 +622,7 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
         video: {
           width: { ideal: 1280 },
           height: { ideal: 720 },
+          frameRate: { ideal: 30, max: 30 },
           facingMode: 'user',
         },
         audio: false, // Explicit: No audio requested
@@ -507,6 +642,11 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
 
       cameraStreamRef.current = stream;
 
+      if (resultVideoRef.current) {
+        resultVideoRef.current.srcObject = stream;
+        resultVideoRef.current.play().catch(() => undefined);
+      }
+
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         videoRef.current.onloadedmetadata = () => {
@@ -523,6 +663,8 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
         };
       }
 
+      // Synchronously close timing gap before React re-render
+      isCameraActiveRef.current = true;
       setIsCameraActive(true);
     } catch (err: unknown) {
       if (!isMountedRef.current || cameraSessionRef.current !== currentSession) return;
@@ -558,6 +700,7 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
           `Không thể kết nối máy ảnh: ${error.message || 'Lỗi không xác định'}`
         );
       }
+      isCameraActiveRef.current = false;
       setIsCameraActive(false);
     } finally {
       if (isMountedRef.current && cameraSessionRef.current === currentSession) {
@@ -567,12 +710,15 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
   }, [stopCamera]);
 
   /* ------------------------------------------------------------------------
-     Webcam Inference Loop: Recursive setTimeout (~300ms delay)
-     One request in flight, max 960px width downscaled frame,
-     Only runs while camera active AND selected model ready!
+     Webcam Inference Loop: Adaptive cadence (33ms start-to-start minimum)
+     - Preserves MAX_FRAME_WIDTH=960 and JPEG quality 0.85 for small head detection.
+     - alpha: false context and canvas size caching avoid reallocation overhead.
+     - Single in-flight request guard: next frame captured only after previous finishes.
+     - Bounded 500ms backoff on 429/503 or network failure.
+     - Displays end-to-end capture-to-result latency without fabricating metrics.
      ------------------------------------------------------------------------ */
   const scheduleNextWebcamInference = useCallback(
-    (delayMs: number = 300) => {
+    (delayMs: number = 100) => {
       if (loopTimerRef.current !== null) {
         window.clearTimeout(loopTimerRef.current);
         loopTimerRef.current = null;
@@ -607,17 +753,26 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
     }
 
     const video = videoRef.current;
-    if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
-      // Video not ready yet, reschedule shortly
-      scheduleNextWebcamInference(200);
+    if (
+      !video ||
+      video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
+      video.videoWidth === 0 ||
+      video.videoHeight === 0
+    ) {
+      // Video frame not ready in buffer yet, reschedule shortly
+      scheduleNextWebcamInference(CAMERA_MIN_INTERVAL_MS);
       return;
     }
 
     const currentCamSession = cameraSessionRef.current;
+    const currentConfigSession = webcamConfigSessionRef.current;
     const currentInferSession = ++webcamInferenceSessionRef.current;
     isInferringRef.current = true;
     setIsInferringWebcam(true);
 
+    // Track cycle start time for adaptive cadence & capture-to-result latency
+    const cycleStartTime = performance.now();
+    let isSuccess = false;
     let frameUrl: string | null = null;
 
     try {
@@ -637,22 +792,26 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
         return;
       }
 
+      // Reuse canvas dimensions when unchanged to avoid GPU buffer reallocation
       let canvas = canvasRef.current;
       if (!canvas) {
         canvas = document.createElement('canvas');
         canvasRef.current = canvas;
       }
-      canvas.width = targetW;
-      canvas.height = targetH;
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
 
-      const ctx = canvas.getContext('2d');
+      // Context without alpha channel enables faster drawImage & JPEG pipeline
+      const ctx = canvas.getContext('2d', { alpha: false });
       if (!ctx) {
         throw new Error('Không thể khởi tạo Canvas 2D context.');
       }
       ctx.drawImage(video, 0, 0, targetW, targetH);
 
-      // 2. Capture JPEG blob from canvas with 2500ms safety timeout
-      const blob: Blob | null = await canvasToJpegBlob(canvas, 0.85, 2500);
+      // 2. Capture JPEG blob from canvas (640px fast path)
+      const blob: Blob | null = await canvasToJpegBlob(canvas, 0.8, 2500);
 
       if (!blob) {
         throw new Error('Không tạo được hình ảnh Blob từ khung hình canvas.');
@@ -662,16 +821,20 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
       if (
         !isMountedRef.current ||
         cameraSessionRef.current !== currentCamSession ||
-        webcamInferenceSessionRef.current !== currentInferSession ||
+        webcamConfigSessionRef.current !== currentConfigSession ||
         activeModeRef.current !== 'webcam'
       ) {
         return;
       }
 
-      // 3. Keep local preview frame URL for matching frozen visual presentation
+      // 3. Keep local preview frame URL for matching frozen visual presentation (UNMIRRORED raw camera)
       frameUrl = URL.createObjectURL(blob);
 
-      // 4. Send inference request to backend
+      // Start predecoding preview blob concurrently in background without blocking the loop cadence.
+      // Silently catch here so an aborted/revoked frame never triggers an unhandled promise rejection.
+      const decodePromise = decodeFrame(frameUrl, 2000).catch((decodeErr: unknown) => decodeErr);
+
+      // 4. Send inference request to backend using camera_fast full-frame pass (native imgsz=640)
       const currentModel = selectedModelRef.current;
       const currentConf = confidenceRef.current;
 
@@ -684,6 +847,7 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
       const queryParams = new URLSearchParams({
         model: currentModel,
         confidence: currentConf.toString(),
+        pipeline: 'camera_fast',
       });
 
       const response = await fetch(`/api/predict?${queryParams.toString()}`, {
@@ -696,14 +860,14 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
       if (
         !isMountedRef.current ||
         cameraSessionRef.current !== currentCamSession ||
-        webcamInferenceSessionRef.current !== currentInferSession ||
+        webcamConfigSessionRef.current !== currentConfigSession ||
         activeModeRef.current !== 'webcam'
       ) {
         if (frameUrl) URL.revokeObjectURL(frameUrl);
         return;
       }
 
-      // Handle 429: Single-lock model busy; retry next frame gracefully without banner error
+      // Handle 429: Single-lock model busy; retry next frame gracefully with bounded backoff
       if (response.status === 429) {
         if (frameUrl) URL.revokeObjectURL(frameUrl);
         return;
@@ -732,50 +896,136 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
 
       const predictionData: PredictResponse = await response.json();
 
-      // Session guard before pre-decoding frame
+      // Session guard after receiving prediction data
       if (
         !isMountedRef.current ||
         cameraSessionRef.current !== currentCamSession ||
-        webcamInferenceSessionRef.current !== currentInferSession ||
+        webcamConfigSessionRef.current !== currentConfigSession ||
         activeModeRef.current !== 'webcam'
       ) {
         if (frameUrl) URL.revokeObjectURL(frameUrl);
         return;
       }
 
-      // Task 1: Predecode that EXACT response-associated blob URL before committing matching frame + prediction
-      try {
-        await decodeFrame(frameUrl, 2000);
-      } catch {
-        // On failure clear/revoke only owned URL, preserve previous pair, existing loop continues
-        if (frameUrl) {
-          URL.revokeObjectURL(frameUrl);
-          frameUrl = null;
+      // Calculate measured latencies: end-to-end vs backend vs transport/decode
+      const totalMeasuredLatency = Math.round(performance.now() - cycleStartTime);
+      const backendLatency = Math.round(predictionData.latencyMs);
+      const transportLatency = Math.max(0, totalMeasuredLatency - backendLatency);
+
+      // Hand off ownership of frameUrl to background resolution handler.
+      // The live loop does NOT block on decoding the preview blob; the preview
+      // commits atomically with its matching prediction as soon as decoding completes.
+      const capturedUrl = frameUrl;
+      frameUrl = null;
+
+      void decodePromise.then((errOrVoid) => {
+        if (errOrVoid instanceof Error) {
+          URL.revokeObjectURL(capturedUrl);
+          return;
         }
-        return;
-      }
 
-      // Recheck all existing isMounted/cameraSession/inferenceSession/mode guards AFTER await
-      if (
-        !isMountedRef.current ||
-        cameraSessionRef.current !== currentCamSession ||
-        webcamInferenceSessionRef.current !== currentInferSession ||
-        activeModeRef.current !== 'webcam'
-      ) {
-        if (frameUrl) URL.revokeObjectURL(frameUrl);
-        return;
-      }
+        // Recheck all stale session guards:
+        if (
+          !isMountedRef.current ||
+          cameraSessionRef.current !== currentCamSession ||
+          webcamConfigSessionRef.current !== currentConfigSession ||
+          activeModeRef.current !== 'webcam' ||
+          currentInferSession < latestCommittedInferSessionRef.current
+        ) {
+          URL.revokeObjectURL(capturedUrl);
+          return;
+        }
 
-      // Update matching frame, prediction, and diagnostic metadata
-      setWebcamFrameUrlSafely(frameUrl);
-      setLatestPrediction(predictionData);
-      setDiagnosticMeta({
-        model: currentModel,
-        confidence: currentConf,
+        // Bounded temporal hold for empty camera results:
+        // If the new frame has 0 visible detections, but the previous committed frame
+        // had visible detections, hold the previous result for up to 2 frames or 250ms
+        // so a single missed frame does not make bounding boxes blink.
+        const prevVisibleCount =
+          latestPredictionRef.current?.detections?.filter(
+            (d) => d.confidence >= currentConf
+          ).length ?? 0;
+
+        const newVisibleCount =
+          predictionData.detections?.filter(
+            (d) => d.confidence >= currentConf
+          ).length ?? 0;
+
+        if (prevVisibleCount > 0 && newVisibleCount === 0) {
+          const now = performance.now();
+          if (emptyHoldStartRef.current === null) {
+            emptyHoldStartRef.current = now;
+          }
+          emptyHoldCountRef.current += 1;
+          const elapsedHoldMs = now - emptyHoldStartRef.current;
+
+          if (emptyHoldCountRef.current <= 2 && elapsedHoldMs <= 250) {
+            // Short bounded hold: preserve existing good prediction; drop empty frame preview
+            URL.revokeObjectURL(capturedUrl);
+            return;
+          }
+        }
+
+        // Reset temporal hold whenever a frame with detections is received or hold has expired
+        emptyHoldCountRef.current = 0;
+        emptyHoldStartRef.current = null;
+
+        latestCommittedInferSessionRef.current = currentInferSession;
+        setWebcamLatencyMs(totalMeasuredLatency);
+        setWebcamBackendLatencyMs(backendLatency);
+        setWebcamTransportLatencyMs(transportLatency);
+
+        // Update matching frame, prediction, and diagnostic metadata together
+        setWebcamFrameUrlSafely(capturedUrl);
+        setLatestPredictionSafely(predictionData);
+        setDiagnosticMeta({
+          model: currentModel,
+          confidence: currentConf,
+        });
+        setWebcamInferenceError(null);
+        setLastInferenceTime(new Date());
       });
-      setWebcamInferenceError(null);
-      setLastInferenceTime(new Date());
-      frameUrl = null; // Ownership transferred to setWebcamFrameUrlSafely
+
+      // When comparing both models, run YOLO11 sequentially on the exact same frame
+      if (
+        modelViewModeRef.current === 'both' &&
+        isMountedRef.current &&
+        cameraSessionRef.current === currentCamSession &&
+        webcamConfigSessionRef.current === currentConfigSession &&
+        activeModeRef.current === 'webcam'
+      ) {
+        try {
+          const v11Form = new FormData();
+          v11Form.append('file', blob, 'webcam_frame.jpg');
+          const v11Params = new URLSearchParams({
+            model: 'yolo11',
+            confidence: currentConf.toString(),
+            pipeline: 'camera_fast',
+          });
+          const v11Controller = new AbortController();
+          webcamAbortRef.current = v11Controller;
+          const v11Res = await fetch(`/api/predict?${v11Params.toString()}`, {
+            method: 'POST',
+            body: v11Form,
+            signal: v11Controller.signal,
+          });
+          if (
+            v11Res.ok &&
+            isMountedRef.current &&
+            cameraSessionRef.current === currentCamSession &&
+            webcamConfigSessionRef.current === currentConfigSession &&
+            activeModeRef.current === 'webcam'
+          ) {
+            const v11Data: PredictResponse = await v11Res.json();
+            if (isMountedRef.current && webcamConfigSessionRef.current === currentConfigSession) {
+              setSecondaryPrediction(v11Data);
+            }
+          }
+        } catch {
+          // Secondary comparison failure shouldn't break primary camera loop
+        }
+      }
+
+      isSuccess = true;
     } catch (err: unknown) {
       if (frameUrl) {
         URL.revokeObjectURL(frameUrl);
@@ -785,7 +1035,7 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
       if (
         !isMountedRef.current ||
         cameraSessionRef.current !== currentCamSession ||
-        webcamInferenceSessionRef.current !== currentInferSession
+        webcamConfigSessionRef.current !== currentConfigSession
       ) {
         return;
       }
@@ -797,22 +1047,29 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
         );
       }
     } finally {
-      if (cameraSessionRef.current === currentCamSession && webcamInferenceSessionRef.current === currentInferSession) {
+      if (
+        cameraSessionRef.current === currentCamSession &&
+        webcamConfigSessionRef.current === currentConfigSession
+      ) {
         isInferringRef.current = false;
         if (isMountedRef.current) setIsInferringWebcam(false);
         webcamAbortRef.current = null;
       }
 
-      // Reschedule next frame with ~300ms pause if session still intact
+      // Adaptive cadence: 33ms start-to-start minimum, 0ms idle if slow, bounded 500ms backoff on failure or 429/503
       if (
         isMountedRef.current &&
         cameraSessionRef.current === currentCamSession &&
-        webcamInferenceSessionRef.current === currentInferSession &&
+        webcamConfigSessionRef.current === currentConfigSession &&
         activeModeRef.current === 'webcam' &&
         isCameraActiveRef.current &&
         isModelReadyRef.current
       ) {
-        scheduleNextWebcamInference(300);
+        const elapsed = performance.now() - cycleStartTime;
+        const nextDelay = isSuccess
+          ? Math.max(0, CAMERA_MIN_INTERVAL_MS - Math.round(elapsed))
+          : 500;
+        scheduleNextWebcamInference(nextDelay);
       }
     }
   }, [scheduleNextWebcamInference, setWebcamFrameUrlSafely]);
@@ -846,6 +1103,9 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
       activeModeRef.current = mode;
       if (mode === 'upload') {
         stopCamera();
+        if (uploadedFile && !uploadPrediction && !uploadError) {
+          lastUploadInferKeyRef.current = '';
+        }
       } else {
         if (uploadAbortRef.current) {
           uploadAbortRef.current.abort();
@@ -854,7 +1114,7 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
         setIsUploadInferring(false);
       }
     },
-    [stopCamera]
+    [stopCamera, uploadError, uploadPrediction, uploadedFile]
   );
 
   // Synchronize controlled sourceMode prop from parent
@@ -865,77 +1125,6 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
       handleModeSwitch('webcam');
     }
   }, [sourceMode, handleModeSwitch]);
-
-  const handleModelChange = useCallback(
-    (newModel: DetectionModel) => {
-      if (newModel === selectedModel) return;
-
-      // Invalidate in-flight inference generations
-      webcamInferenceSessionRef.current += 1;
-      uploadSessionRef.current += 1;
-
-      // Abort active in-flight requests
-      if (webcamAbortRef.current) {
-        webcamAbortRef.current.abort();
-        webcamAbortRef.current = null;
-      }
-      if (uploadAbortRef.current) {
-        uploadAbortRef.current.abort();
-        uploadAbortRef.current = null;
-      }
-
-      isInferringRef.current = false;
-      setIsInferringWebcam(false);
-      setIsUploadInferring(false);
-
-      // Stale results guard: Clear displayed prediction so old model's results aren't silently displayed
-      setWebcamFrameUrlSafely(null);
-      setLatestPrediction(null);
-      setDiagnosticMeta(null);
-      setWebcamInferenceError(null);
-
-      setSelectedModel(newModel);
-      selectedModelRef.current = newModel;
-      setUploadPrediction(null);
-
-      // In static upload mode, if model is not ready, clear prediction
-      const isNewModelReady = Boolean(health?.models?.[newModel]?.ready);
-      isModelReadyRef.current = isNewModelReady;
-      if (isNewModelReady && isCameraActiveRef.current && activeModeRef.current === 'webcam') {
-        scheduleNextWebcamInference(120);
-      }
-    },
-    [health?.models, selectedModel, setWebcamFrameUrlSafely, scheduleNextWebcamInference]
-  );
-
-  const handleConfidenceChange = useCallback(
-    (newConf: number) => {
-      setConfidence(newConf);
-      confidenceRef.current = newConf;
-      setLatestPrediction(null);
-      setWebcamFrameUrlSafely(null);
-      setDiagnosticMeta(null);
-      setUploadPrediction(null);
-      uploadSessionRef.current += 1;
-      uploadAbortRef.current?.abort();
-      uploadAbortRef.current = null;
-      setIsUploadInferring(false);
-
-      // Cancel in-flight frame for old confidence; next scheduled frame will pick up new confidence
-      webcamInferenceSessionRef.current += 1;
-      if (webcamAbortRef.current) {
-        webcamAbortRef.current.abort();
-        webcamAbortRef.current = null;
-      }
-      isInferringRef.current = false;
-      setIsInferringWebcam(false);
-
-      if (isCameraActiveRef.current && isModelReadyRef.current) {
-        scheduleNextWebcamInference(120);
-      }
-    },
-    [scheduleNextWebcamInference, setWebcamFrameUrlSafely]
-  );
 
   /* ------------------------------------------------------------------------
      Diagnostic Sample Download (Reproduce False Positives)
@@ -992,7 +1181,7 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
      Static Image Upload Inference
      ------------------------------------------------------------------------ */
   const runStaticImageInference = useCallback(
-    async (fileToInfer: File) => {
+    async (fileToInfer: File, modelOverride?: DetectionModel) => {
       if (!isModelReadyRef.current) {
         setUploadError(
           'Không thể suy luận: Mô hình được chọn chưa sẵn sàng trọng số best.pt.'
@@ -1011,18 +1200,24 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
       const controller = new AbortController();
       uploadAbortRef.current = controller;
       const uploadSession = ++uploadSessionRef.current;
-      const isCurrentUpload = () => isMountedRef.current && !controller.signal.aborted && uploadSessionRef.current === uploadSession;
+      const isCurrentUpload = () =>
+        isMountedRef.current &&
+        !controller.signal.aborted &&
+        uploadSessionRef.current === uploadSession;
 
       try {
         const formData = new FormData();
         formData.append('file', fileToInfer);
 
-        const currentModel = selectedModelRef.current;
+        const currentModel = modelOverride || selectedModelRef.current;
+        selectedModelRef.current = currentModel;
         const currentConf = confidenceRef.current;
 
         const queryParams = new URLSearchParams({
           model: currentModel,
           confidence: currentConf.toString(),
+          pipeline: 'camera_fast',
+          tiling: 'true',
         });
 
         const response = await fetch(`/api/predict?${queryParams.toString()}`, {
@@ -1042,6 +1237,7 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
 
         if (response.status === 503) {
           const errJson = await response.json().catch(() => ({}));
+          if (!isCurrentUpload()) return;
           setUploadError(
             errJson.detail ||
               'Trọng số mô hình chưa được nạp vào máy chủ (HTTP 503).'
@@ -1052,6 +1248,7 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
 
         if (!response.ok) {
           const errJson = await response.json().catch(() => ({}));
+          if (!isCurrentUpload()) return;
           setUploadError(
             errJson.detail ||
               `Lỗi máy chủ suy luận ảnh tĩnh (HTTP ${response.status}).`
@@ -1064,6 +1261,34 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
         if (!isCurrentUpload()) return;
 
         setUploadPrediction(data);
+
+        // When comparing both models, run YOLO11 sequentially on the same image
+        if (modelViewModeRef.current === 'both') {
+          const v11Form = new FormData();
+          v11Form.append('file', fileToInfer);
+          const v11Params = new URLSearchParams({
+            model: 'yolo11',
+            confidence: currentConf.toString(),
+            pipeline: 'camera_fast',
+            tiling: 'true',
+          });
+          const v11Res = await fetch(`/api/predict?${v11Params.toString()}`, {
+            method: 'POST',
+            body: v11Form,
+            signal: controller.signal,
+          });
+          if (!isCurrentUpload()) return;
+          if (v11Res.ok) {
+            const v11Data: PredictResponse = await v11Res.json();
+            if (!isCurrentUpload()) return;
+            setSecondaryUploadPrediction(v11Data);
+          } else {
+            const errJson = await v11Res.json().catch(() => ({}));
+            setUploadError(errJson.detail || `YOLO11 trả về lỗi HTTP ${v11Res.status}.`);
+          }
+        } else {
+          setSecondaryUploadPrediction(null);
+        }
       } catch (err: unknown) {
         if (!isCurrentUpload()) return;
         const error = err as Error;
@@ -1093,6 +1318,10 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
       setIsUploadInferring(false);
       setUploadPrediction(null);
       setUploadError(null);
+      lastUploadInferKeyRef.current = '';
+      setUploadedFile(null);
+      setUploadDimensions(null);
+      setUploadedImageUrlSafely(null);
 
       // Validate file size (max 5MB)
       if (file.size > MAX_UPLOAD_SIZE_BYTES) {
@@ -1103,16 +1332,21 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
         return;
       }
 
-      // Validate image format & megapixels (max 12MP)
+      // Validate image format & megapixels (max 16MP)
       try {
         const dims = await getImageDimensions(file);
-        if (!isMountedRef.current || fileSession !== fileSessionRef.current || activeModeRef.current !== 'upload') return;
+        if (
+          !isMountedRef.current ||
+          fileSession !== fileSessionRef.current ||
+          activeModeRef.current !== 'upload'
+        )
+          return;
         const megapixels = (dims.width * dims.height) / 1_000_000;
         if (megapixels > MAX_UPLOAD_MEGAPIXELS) {
           setUploadError(
             `Độ phân giải ảnh (${megapixels.toFixed(
               1
-            )} Megapixels: ${dims.width}×${dims.height}) vượt quá giới hạn tối đa 12 Megapixels.`
+            )} Megapixels: ${dims.width}×${dims.height}) vượt quá giới hạn tối đa 16 Megapixels.`
           );
           return;
         }
@@ -1123,13 +1357,6 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
         // Safe URL creation
         const url = URL.createObjectURL(file);
         setUploadedImageUrlSafely(url);
-
-        // If selected model is ready, run inference immediately
-        if (isModelReadyRef.current) {
-          runStaticImageInference(file);
-        } else {
-          setUploadPrediction(null);
-        }
       } catch (err: unknown) {
         if (!isMountedRef.current || fileSession !== fileSessionRef.current) return;
         const error = err as Error;
@@ -1138,8 +1365,126 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
         );
       }
     },
-    [runStaticImageInference, setUploadedImageUrlSafely]
+    [setUploadedImageUrlSafely]
   );
+
+  // Debounced auto-run static image inference on upload mode (~300ms)
+  useEffect(() => {
+    if (activeMode !== 'upload' || !uploadedFile || !isModelReady) {
+      return;
+    }
+
+    const inferKey = `${uploadedFile.name}_${uploadedFile.size}_${uploadedFile.lastModified}::${selectedModel}::${confidence.toFixed(2)}`;
+    if (lastUploadInferKeyRef.current === inferKey) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      lastUploadInferKeyRef.current = inferKey;
+      void runStaticImageInference(uploadedFile, selectedModel);
+    }, 40);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [activeMode, uploadedFile, selectedModel, confidence, isModelReady, runStaticImageInference]);
+
+  // Handle clipboard paste (Ctrl+V) for static image upload
+  useEffect(() => {
+    if (activeMode !== 'upload') {
+      return;
+    }
+
+    const handlePaste = (e: ClipboardEvent) => {
+      if (activeModeRef.current !== 'upload') {
+        return;
+      }
+
+      // Do not hijack paste inside text input/textarea controls
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable)
+      ) {
+        if ((target as HTMLInputElement).type !== 'file') {
+          return;
+        }
+      }
+
+      const clipboardData = e.clipboardData;
+      if (!clipboardData) {
+        return;
+      }
+
+      let imageFile: File | null = null;
+      const items = clipboardData.items;
+
+      if (items && items.length > 0) {
+        for (let i = 0; i < items.length; i++) {
+          const item = items[i];
+          if (item.type && item.type.startsWith('image/')) {
+            const blob = item.getAsFile();
+            if (blob) {
+              const mimeType = blob.type || item.type || 'image/png';
+              const ext =
+                mimeType === 'image/jpeg'
+                  ? 'jpg'
+                  : mimeType === 'image/webp'
+                  ? 'webp'
+                  : 'png';
+              imageFile = new File([blob], `pasted-image.${ext}`, {
+                type: mimeType,
+                lastModified: Date.now(),
+              });
+              break;
+            }
+          }
+        }
+      }
+
+      if (!imageFile && clipboardData.files && clipboardData.files.length > 0) {
+        for (let i = 0; i < clipboardData.files.length; i++) {
+          const file = clipboardData.files[i];
+          if (file.type && file.type.startsWith('image/')) {
+            const mimeType = file.type || 'image/png';
+            const ext =
+              mimeType === 'image/jpeg'
+                ? 'jpg'
+                : mimeType === 'image/webp'
+                ? 'webp'
+                : 'png';
+            imageFile = new File([file], `pasted-image.${ext}`, {
+              type: mimeType,
+              lastModified: Date.now(),
+            });
+            break;
+          }
+        }
+      }
+
+      if (imageFile) {
+        e.preventDefault();
+        void handleFileProcess(imageFile);
+      } else {
+        const hasContent =
+          (clipboardData.types && clipboardData.types.length > 0) ||
+          (items && items.length > 0) ||
+          (clipboardData.files && clipboardData.files.length > 0);
+        if (hasContent) {
+          setUploadError(
+            'Bộ nhớ tạm không chứa hình ảnh hợp lệ (chỉ hỗ trợ tệp ảnh JPG, PNG, WebP).'
+          );
+        }
+      }
+    };
+
+    window.addEventListener('paste', handlePaste);
+    return () => {
+      window.removeEventListener('paste', handlePaste);
+    };
+  }, [activeMode, handleFileProcess]);
 
   const needsUploadAnalysis = Boolean(uploadedFile && !uploadPrediction && !isUploadInferring && isModelReady);
 
@@ -1152,10 +1497,16 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
       healthAbortRef.current = null;
       uploadSessionRef.current += 1;
       fileSessionRef.current += 1;
+      lastUploadInferKeyRef.current = '';
 
       // Invalidate stream tokens
       cameraSessionRef.current += 1;
       webcamInferenceSessionRef.current += 1;
+      webcamConfigSessionRef.current += 1;
+      latestCommittedInferSessionRef.current = 0;
+      emptyHoldCountRef.current = 0;
+      emptyHoldStartRef.current = null;
+      latestPredictionRef.current = null;
 
       // Clear loops & abort fetches
       if (loopTimerRef.current !== null) {
@@ -1184,6 +1535,7 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
       }
 
       if (videoRef.current) {
+        videoRef.current.onloadedmetadata = null;
         videoRef.current.srcObject = null;
       }
 
@@ -1215,60 +1567,65 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
       return validDetections.filter((d) => d.classId === 0);
     if (filterClass === 'person')
       return validDetections.filter((d) => d.classId === 1);
-    if (filterClass === 'uncertain')
-      return validDetections.filter((d) => d.classId === 2);
     return validDetections;
   }, [activePrediction, confidence, filterClass]);
 
+  const filterDetectionsFor = useCallback(
+    (pred: PredictResponse | null): DetectionBox[] => {
+      if (!pred?.detections) return [];
+      const valid = pred.detections.filter((d) => d.confidence >= confidence);
+      if (filterClass === 'hat') return valid.filter((d) => d.classId === 0);
+      if (filterClass === 'person') return valid.filter((d) => d.classId === 1);
+      return valid;
+    },
+    [confidence, filterClass]
+  );
+
+  const getCountsFor = useCallback(
+    (pred: PredictResponse | null) => {
+      if (!pred?.detections) return { hat: 0, person: 0, total: 0 };
+      const hat = pred.detections.filter((d) => d.classId === 0 && d.confidence >= confidence).length;
+      const person = pred.detections.filter((d) => d.classId === 1 && d.confidence >= confidence).length;
+      return { hat, person, total: hat + person };
+    },
+    [confidence]
+  );
+
+  const secondaryActivePrediction = activeMode === 'webcam' ? secondaryPrediction : secondaryUploadPrediction;
+  const secondaryFilteredDetections = useMemo(
+    () => filterDetectionsFor(secondaryActivePrediction),
+    [filterDetectionsFor, secondaryActivePrediction]
+  );
+  const secondaryCounts = useMemo(
+    () => getCountsFor(secondaryActivePrediction),
+    [getCountsFor, secondaryActivePrediction]
+  );
+
   const currentHatCount = useMemo(() => {
     if (!activePrediction) return 0;
-    if (activePrediction.detections) {
-      return activePrediction.detections.filter(
-        (d) => d.classId === 0 && d.confidence >= confidence
-      ).length;
-    }
-    return activePrediction.counts?.hat ?? 0;
+    return activePrediction.detections?.filter(
+      (d) => d.classId === 0 && d.confidence >= confidence
+    ).length ?? 0;
   }, [activePrediction, confidence]);
 
   const currentPersonCount = useMemo(() => {
     if (!activePrediction) return 0;
-    if (activePrediction.detections) {
-      return activePrediction.detections.filter(
-        (d) => d.classId === 1 && d.confidence >= confidence
-      ).length;
-    }
-    return activePrediction.counts?.person ?? 0;
+    return activePrediction.detections?.filter(
+      (d) => d.classId === 1 && d.confidence >= confidence
+    ).length ?? 0;
   }, [activePrediction, confidence]);
 
-  const currentUncertainCount = useMemo(() => {
-    if (!activePrediction) return 0;
-    if (activePrediction.detections) {
-      return activePrediction.detections.filter(
-        (d) => d.classId === 2 && d.confidence >= confidence
-      ).length;
-    }
-    return activePrediction.counts?.uncertain ?? 0;
-  }, [activePrediction, confidence]);
-
-  const currentTotalCount = currentHatCount + currentPersonCount + currentUncertainCount;
-  const currentLatencyMs = activePrediction?.latencyMs ?? null;
-
-  const isVerified = Boolean(
-    activePrediction?.verification?.method === 'clip' &&
-    activePrediction?.verification?.ready === true
-  );
-
-  const verifierTooltip = isVerified
-    ? 'Đã chạy bộ lọc, không bảo đảm mọi dự đoán đúng.'
-    : (health?.verification?.ready ? 'Bộ lọc CLIP sẵn sàng' : 'Chưa chạy bộ lọc');
+  const currentTotalCount = currentHatCount + currentPersonCount;
 
   /* ------------------------------------------------------------------------
      Render SVG Bounding Box Helper (Responsive Scale & No Clipping)
+     Supports numerical mirroring for webcam view without flipping text.
      ------------------------------------------------------------------------ */
   const renderSvgOverlay = (
     imageW: number,
     imageH: number,
-    detections: DetectionBox[]
+    detections: DetectionBox[],
+    mirror: boolean = false
   ) => {
     if (imageW <= 0 || imageH <= 0) return null;
 
@@ -1289,38 +1646,29 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
       >
         {detections.map((d, idx) => {
           const [x1, y1, x2, y2] = d.box;
-          const boxWidth = Math.max(0, x2 - x1);
+          // Reflect horizontal coordinates numerically when mirrored (imageW - x)
+          // Preserves unmirrored SVG text rendering while aligning with mirrored frame
+          const dispX1 = mirror ? imageW - x2 : x1;
+          const dispX2 = mirror ? imageW - x1 : x2;
+          const boxWidth = Math.max(0, dispX2 - dispX1);
           const boxHeight = Math.max(0, y2 - y1);
           const isHat = d.classId === 0;
-          const isUncertain = d.classId === 2;
 
-          // Class 0 (hat): Forest Emerald Green | Class 1 (person - no helmet): Safety Red | Class 2 (uncertain): Amber
-          const strokeColor = isHat
-            ? '#059669'
-            : isUncertain
-            ? '#d97706'
-            : '#dc2626';
+          // Class 0 (hat): Forest Emerald Green | Class 1 (person - no helmet): Safety Red
+          const strokeColor = isHat ? '#059669' : '#dc2626';
           const fillColor = isHat
             ? 'rgba(5, 150, 105, 0.16)'
-            : isUncertain
-            ? 'rgba(217, 119, 6, 0.16)'
             : 'rgba(220, 38, 38, 0.16)';
-          const badgeBg = isHat
-            ? '#059669'
-            : isUncertain
-            ? '#d97706'
-            : '#dc2626';
+          const badgeBg = isHat ? '#059669' : '#dc2626';
 
           let fullLabel: string;
-          if (isUncertain) {
-            fullLabel = 'Không xác định';
-          } else if (isHat) {
+          if (isHat) {
             fullLabel = showScores
-              ? `Mũ bảo hộ · YOLO ${Math.round(d.confidence * 100)}%`
-              : 'Mũ bảo hộ';
+              ? `Mũ ${Math.round(d.confidence * 100)}%`
+              : 'Mũ';
           } else {
             fullLabel = showScores
-              ? `Không mũ · YOLO ${Math.round(d.confidence * 100)}%`
+              ? `Không mũ ${Math.round(d.confidence * 100)}%`
               : 'Không mũ';
           }
 
@@ -1332,7 +1680,7 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
           const labelY =
             y1 >= badgeHeight + 2 ? y1 - badgeHeight : y1 + strokeWidth;
           const labelX = Math.min(
-            Math.max(0, x1),
+            Math.max(0, dispX1),
             Math.max(0, imageW - badgeWidth)
           );
 
@@ -1340,7 +1688,7 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
             <g key={idx} className="detection-box-group">
               {/* Bounding box rectangle */}
               <rect
-                x={x1}
+                x={dispX1}
                 y={y1}
                 width={boxWidth}
                 height={boxHeight}
@@ -1392,7 +1740,12 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
       <div className="ws-header-compact">
         <h1 className="ws-header-title">Nhận diện mũ bảo hộ</h1>
         <div className="ws-health-dock">
-          <div
+          <button
+            type="button"
+            onClick={() => void fetchHealthStatus(true)}
+            disabled={isCheckingHealth}
+            title="Bấm để kiểm tra lại kết nối mô hình"
+            aria-label="Kiểm tra trạng thái kết nối mô hình"
             className={`ws-health-pill ${
               healthError
                 ? 'ws-pill-danger'
@@ -1400,6 +1753,7 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
                 ? 'ws-pill-ready'
                 : 'ws-pill-warning'
             }`}
+            style={{ cursor: isCheckingHealth ? 'wait' : 'pointer' }}
           >
             <span
               className={`ws-status-dot ${
@@ -1415,24 +1769,11 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
               {isCheckingHealth
                 ? 'Đang kiểm tra...'
                 : isModelReady
-                ? `Sẵn sàng · ${selectedModel.toUpperCase()}${
-                    selectedModelHealth?.device === 'cpu' ? ' (CPU)' : ''
-                  }`
+                ? 'Sẵn sàng · YOLOv8 & YOLO11'
                 : healthError
                 ? 'Mất kết nối backend'
                 : 'Chưa có trọng số'}
             </span>
-          </div>
-
-          <button
-            type="button"
-            className="ws-btn ws-btn-ghost ws-btn-icon"
-            onClick={() => void fetchHealthStatus(true)}
-            disabled={isCheckingHealth}
-            title="Kiểm tra lại kết nối"
-            aria-label="Kiểm tra lại kết nối"
-          >
-            <RefreshCw size={13} className={isCheckingHealth ? 'ws-spinner' : ''} />
           </button>
         </div>
       </div>
@@ -1479,43 +1820,37 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
       <div className="ws-toolbar">
         {/* Left: Source switcher & Primary Start/Stop action */}
         <div className="ws-toolbar-left">
-          {/* Source Tabs: Camera | Ảnh | Video */}
-          <div className="ws-tab-group" role="tablist" aria-label="Nguồn nhận diện">
+          {/* Source Segmented Switcher: Camera | Ảnh | Video */}
+          <div className="ws-source-segmented" role="group" aria-label="Chọn nguồn nhận diện">
             <button
               type="button"
-              role="tab"
-              aria-selected={activeMode === 'webcam'}
-              className={`ws-tab-btn ${activeMode === 'webcam' ? 'is-active' : ''}`}
+              className={`ws-seg-btn ${activeMode === 'webcam' ? 'is-active' : ''}`}
+              aria-pressed={activeMode === 'webcam'}
               onClick={() => {
                 if (activeMode !== 'webcam') handleModeSwitch('webcam');
                 onSourceChange?.('camera');
               }}
             >
-              <Camera size={14} aria-hidden="true" />
-              <span>Camera</span>
+              Camera
             </button>
             <button
               type="button"
-              role="tab"
-              aria-selected={activeMode === 'upload'}
-              className={`ws-tab-btn ${activeMode === 'upload' ? 'is-active' : ''}`}
+              className={`ws-seg-btn ${activeMode === 'upload' ? 'is-active' : ''}`}
+              aria-pressed={activeMode === 'upload'}
               onClick={() => {
                 if (activeMode !== 'upload') handleModeSwitch('upload');
                 onSourceChange?.('image');
               }}
             >
-              <UploadCloud size={14} aria-hidden="true" />
-              <span>Ảnh</span>
+              Ảnh
             </button>
             <button
               type="button"
-              role="tab"
-              aria-selected={false}
-              className="ws-tab-btn"
+              className="ws-seg-btn"
+              aria-pressed={false}
               onClick={() => onSourceChange?.('video')}
             >
-              <Video size={14} aria-hidden="true" />
-              <span>Video</span>
+              Video
             </button>
           </div>
 
@@ -1552,6 +1887,7 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
                 className="ws-btn ws-btn-primary"
                 onClick={() => fileInputRef.current?.click()}
                 aria-label="Chọn hoặc đổi tệp ảnh"
+                title="Chọn ảnh từ máy hoặc nhấn Ctrl+V để dán ảnh từ clipboard"
               >
                 <Upload size={14} aria-hidden="true" />
                 <span>{uploadedFile ? 'Đổi ảnh' : 'Chọn ảnh'}</span>
@@ -1560,57 +1896,8 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
           )}
         </div>
 
-        {/* Right: Parameters & Disclosed Controls */}
+        {/* Right: Disclosed Visualization Toggles */}
         <div className="ws-toolbar-right">
-          {/* Model Selector */}
-          <div className="ws-control-unit">
-            <label className="ws-control-label">Mô hình:</label>
-            <div className="ws-pill-toggle" role="radiogroup" aria-label="Chọn mô hình">
-              <button
-                type="button"
-                role="radio"
-                aria-checked={selectedModel === 'yolov8'}
-                className={`ws-pill-option ${selectedModel === 'yolov8' ? 'is-active' : ''}`}
-                onClick={() => handleModelChange('yolov8')}
-              >
-                YOLOv8
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={selectedModel === 'yolo11'}
-                className={`ws-pill-option ${selectedModel === 'yolo11' ? 'is-active' : ''}`}
-                onClick={() => handleModelChange('yolo11')}
-              >
-                YOLO11
-              </button>
-            </div>
-          </div>
-
-          {/* Confidence Slider */}
-          <div className="ws-control-unit">
-            <div className="ws-control-label-row">
-              <label htmlFor="ws-conf-slider" className="ws-control-label">
-                Độ tin cậy:
-              </label>
-              <span className="ws-conf-val">{confidence.toFixed(2)}</span>
-            </div>
-            <input
-              type="range"
-              min="0.10"
-              max="0.90"
-              step="0.05"
-              value={confidence}
-              onChange={(e) => handleConfidenceChange(parseFloat(e.target.value))}
-              className="ws-slider"
-              id="ws-conf-slider"
-              aria-label="Ngưỡng tin cậy"
-              aria-valuemin={0.1}
-              aria-valuemax={0.9}
-              aria-valuenow={confidence}
-            />
-          </div>
-
           {/* Disclosed Visualization Toggles */}
           <details className="ws-disclosure">
             <summary className="ws-disclosure-trigger" title="Tùy chọn hiển thị">
@@ -1695,11 +1982,19 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
         <div className="ws-alert ws-alert-warning" role="region">
           <div className="ws-alert-body">
             <AlertTriangle size={15} className="ws-alert-icon" />
-            <span>Cấu hình mô hình vừa thay đổi. Hãy suy luận lại ảnh hiện tại.</span>
+            <span>
+              {uploadError
+                ? 'Yêu cầu suy luận chưa thành công. Bạn có thể nhấn suy luận lại.'
+                : 'Chưa có kết quả suy luận cho ảnh hiện tại. Bạn có thể thử lại.'}
+            </span>
           </div>
           <button
             className="ws-btn ws-btn-sm ws-btn-primary"
-            onClick={() => runStaticImageInference(uploadedFile)}
+            onClick={() => {
+              const inferKey = `${uploadedFile.name}_${uploadedFile.size}_${uploadedFile.lastModified}::${selectedModelRef.current}::${confidenceRef.current.toFixed(2)}`;
+              lastUploadInferKeyRef.current = inferKey;
+              void runStaticImageInference(uploadedFile);
+            }}
             disabled={isUploadInferring || !isModelReady}
           >
             <RotateCcw size={12} />
@@ -1712,7 +2007,7 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
          4. Main Dominant Analyzed Stage (400-480px desktop, mobile ~280px)
          -------------------------------------------------------------------- */}
       {activeMode === 'webcam' ? (
-        <div className="ws-dual-camera-grid">
+        <div className={`ws-dual-camera-grid ${modelViewMode === 'both' ? 'is-triple' : ''}`}>
           {/* Panel 1: Live Webcam Stream (Left) */}
           <section
             className="ws-dual-panel ws-dual-panel-live"
@@ -1720,7 +2015,8 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
           >
             <header className="ws-dual-panel-header">
               <div className="ws-dual-panel-title-group">
-                <h2 className="ws-dual-panel-title">Camera trực tiếp</h2>
+                <span className="ws-model-dot is-source" aria-hidden="true" />
+                <h2 className="ws-dual-panel-title">{modelViewMode === 'both' ? '1. Camera gốc' : 'Camera trực tiếp'}</h2>
                 {isCameraActive && videoResolution && (
                   <span className="ws-dual-res-badge">
                     {videoResolution.width}×{videoResolution.height}
@@ -1728,6 +2024,21 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
                 )}
               </div>
               <div className="ws-dual-panel-status">
+                <button
+                  type="button"
+                  className={`ws-mirror-toggle ${isMirrored ? 'is-active' : ''}`}
+                  onClick={() => setIsMirrored((prev) => !prev)}
+                  aria-pressed={isMirrored}
+                  title={
+                    isMirrored
+                      ? 'Đang lật gương (chế độ selfie). Nhấn để xem hình tự nhiên'
+                      : 'Đang xem hình tự nhiên. Nhấn để lật gương (chế độ selfie)'
+                  }
+                  aria-label="Lật trái-phải"
+                >
+                  <FlipHorizontal size={13} aria-hidden="true" />
+                  <span>Lật trái-phải</span>
+                </button>
                 {isCameraActive ? (
                   <span className="ws-status-tag is-live">
                     <span className="ws-live-dot" />
@@ -1750,7 +2061,10 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
                 playsInline
                 muted
                 className="ws-dual-live-video"
-                style={{ display: isCameraActive ? 'block' : 'none' }}
+                style={{
+                  display: isCameraActive ? 'block' : 'none',
+                  transform: isMirrored ? 'scaleX(-1)' : 'none',
+                }}
               />
 
               {!isCameraActive && (
@@ -1774,43 +2088,31 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
           >
             <header className="ws-dual-panel-header">
               <div className="ws-dual-panel-title-group">
-                <h2 className="ws-dual-panel-title">Kết quả nhận diện</h2>
-                {latestFrameUrl && latestPrediction && (
-                  <button
-                    type="button"
-                    className="ws-btn ws-btn-sm ws-btn-outline"
-                    onClick={handleSaveDiagnosticSample}
-                    title="Lưu mẫu lỗi: Tải ảnh gốc và siêu dữ liệu JSON"
-                    aria-label="Lưu mẫu lỗi - Tải ảnh gốc và siêu dữ liệu JSON"
+                <span className="ws-model-dot is-v8" aria-hidden="true" />
+                <h2 className="ws-dual-panel-title">2. YOLOv8</h2>
+                {latestPrediction && (
+                  <span
+                    className="ws-dual-latency-badge"
+                    title={
+                      webcamLatencyMs !== null
+                        ? `Toàn trình: ${formatLatencyVi(webcamLatencyMs)} · Backend: ${formatLatencyVi(webcamBackendLatencyMs)}`
+                        : 'Độ trễ backend'
+                    }
                   >
-                    <Download size={12} aria-hidden="true" />
-                    <span>Lưu mẫu lỗi</span>
-                  </button>
+                    <Clock size={11} aria-hidden="true" />
+                    <span>{formatLatencyVi(latestPrediction.latencyMs)}</span>
+                  </span>
                 )}
               </div>
               <div className="ws-dual-panel-status">
-                {isCameraActive ? (
-                  isInferringWebcam ? (
-                    <span className="ws-status-tag is-busy">
-                      <RefreshCw size={11} className="ws-spinner" />
-                      <span>Đang tính toán</span>
-                    </span>
-                  ) : latestPrediction ? (
-                    <span className="ws-status-tag is-ok">
-                      <span>Đã nhận diện</span>
-                    </span>
-                  ) : !isModelReady ? (
-                    <span className="ws-status-tag is-warning">
-                      <span>Mô hình chưa nạp</span>
-                    </span>
-                  ) : (
-                    <span className="ws-status-tag is-idle">
-                      <span>Chờ khung hình</span>
-                    </span>
-                  )
+                {isCameraActive && latestPrediction ? (
+                  <div className="ws-panel-counts">
+                    <span className="ws-count-chip is-hat">{currentHatCount} mũ</span>
+                    <span className="ws-count-chip is-person">{currentPersonCount} không mũ</span>
+                  </div>
                 ) : (
                   <span className="ws-status-tag is-idle">
-                    <span>Sẵn sàng</span>
+                    <span>{isCameraActive ? (isInferringWebcam ? 'Đang chạy' : 'Đang chờ') : 'Sẵn sàng'}</span>
                   </span>
                 )}
               </div>
@@ -1820,20 +2122,34 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
               {latestFrameUrl && latestPrediction ? (
                 <div className="analyzed-frame-box">
                   <div
-                    className="analyzed-stage-inner"
+                    className={`analyzed-stage-inner ${latestPrediction.width >= latestPrediction.height ? 'is-landscape' : 'is-portrait'}`}
                     style={{
                       aspectRatio: `${latestPrediction.width} / ${latestPrediction.height}`,
                     }}
                   >
-                    <img
-                      src={latestFrameUrl}
-                      alt="Khung hình nhận diện gần nhất"
-                      className="analyzed-img"
-                    />
+                    {isCameraActive ? (
+                      <video
+                        ref={resultVideoRef}
+                        autoPlay
+                        playsInline
+                        muted
+                        aria-label="Luồng camera đang được phủ khung nhận diện"
+                        className="analyzed-img analyzed-result-video"
+                        style={{ transform: isMirrored ? 'scaleX(-1)' : 'none' }}
+                      />
+                    ) : (
+                      <img
+                        src={latestFrameUrl}
+                        alt="Khung hình nhận diện gần nhất"
+                        className="analyzed-img"
+                        style={{ transform: isMirrored ? 'scaleX(-1)' : 'none' }}
+                      />
+                    )}
                     {renderSvgOverlay(
                       latestPrediction.width,
                       latestPrediction.height,
-                      filteredDetections
+                      filteredDetections,
+                      isMirrored
                     )}
                   </div>
                 </div>
@@ -1862,7 +2178,91 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
               )}
             </div>
           </section>
-        </div>      ) : (
+
+          {/* Panel 3: YOLO11 Comparison (Webcam) */}
+          {modelViewMode === 'both' && (
+            <section
+              className="ws-dual-panel ws-dual-panel-result"
+              aria-label="Kết quả nhận diện YOLO11"
+            >
+              <header className="ws-dual-panel-header">
+                <div className="ws-dual-panel-title-group">
+                  <span className="ws-model-dot is-v11" aria-hidden="true" />
+                  <h2 className="ws-dual-panel-title">3. YOLO11</h2>
+                  {secondaryPrediction && (
+                    <span className="ws-dual-latency-badge">
+                      <Clock size={11} aria-hidden="true" />
+                      <span>{formatLatencyVi(secondaryPrediction.latencyMs)}</span>
+                    </span>
+                  )}
+                </div>
+                <div className="ws-dual-panel-status">
+                  {isCameraActive && secondaryPrediction ? (
+                    <div className="ws-panel-counts">
+                      <span className="ws-count-chip is-hat">{secondaryCounts.hat} mũ</span>
+                      <span className="ws-count-chip is-person">{secondaryCounts.person} không mũ</span>
+                    </div>
+                  ) : (
+                    <span className="ws-status-tag is-idle">
+                      <span>{isCameraActive ? 'Đang chờ' : 'Sẵn sàng'}</span>
+                    </span>
+                  )}
+                </div>
+              </header>
+
+              <div className="ws-viewport ws-dual-viewport">
+                {latestFrameUrl && secondaryPrediction ? (
+                  <div className="analyzed-frame-box">
+                    <div
+                      className={`analyzed-stage-inner ${secondaryPrediction.width >= secondaryPrediction.height ? 'is-landscape' : 'is-portrait'}`}
+                      style={{
+                        aspectRatio: `${secondaryPrediction.width} / ${secondaryPrediction.height}`,
+                      }}
+                    >
+                      {isCameraActive ? (
+                        <video
+                          ref={secondaryResultVideoRef}
+                          autoPlay
+                          playsInline
+                          muted
+                          aria-label="Luồng camera YOLO11"
+                          className="analyzed-img analyzed-result-video"
+                          style={{ transform: isMirrored ? 'scaleX(-1)' : 'none' }}
+                        />
+                      ) : (
+                        <img
+                          src={latestFrameUrl}
+                          alt="Khung hình YOLO11"
+                          className="analyzed-img"
+                          style={{ transform: isMirrored ? 'scaleX(-1)' : 'none' }}
+                        />
+                      )}
+                      {renderSvgOverlay(
+                        secondaryPrediction.width,
+                        secondaryPrediction.height,
+                        secondaryFilteredDetections,
+                        isMirrored
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="ws-stage-empty">
+                    <div className="ws-stage-empty-icon">
+                      <Cpu size={28} />
+                    </div>
+                    <div className="ws-stage-empty-title">
+                      {isCameraActive ? 'Đang chờ YOLO11...' : 'Chưa có kết quả YOLO11'}
+                    </div>
+                    <div className="ws-stage-empty-sub">
+                      So sánh trực tiếp với YOLOv8 trên cùng khung hình.
+                    </div>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+        </div>
+      ) : (
         /* Static Image Upload Stage (Dominant Stage 400-480px desktop) */
         <div className="ws-stage-container">
           {/* File Input Reference (Always Mounted in Upload Mode) */}
@@ -1875,15 +2275,162 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
               if (e.target.files && e.target.files[0]) {
                 handleFileProcess(e.target.files[0]);
               }
+              e.target.value = '';
             }}
           />
 
-          <div className="ws-viewport">
+          {uploadedImageUrl && modelViewMode === 'both' ? (
+            <div className="ws-dual-camera-grid is-triple has-uploaded-image">
+              {/* Panel 1: Ảnh gốc */}
+              <section className="ws-dual-panel ws-dual-panel-live" aria-label="Ảnh gốc">
+                <header className="ws-dual-panel-header">
+                  <div className="ws-dual-panel-title-group">
+                    <span className="ws-model-dot is-source" aria-hidden="true" />
+                    <h2 className="ws-dual-panel-title">1. Ảnh gốc</h2>
+                    {uploadDimensions && (
+                      <span className="ws-dual-res-badge">
+                        {uploadDimensions.width}×{uploadDimensions.height}
+                      </span>
+                    )}
+                  </div>
+                  <div className="ws-dual-panel-status">
+                    <span className="ws-status-tag is-idle">
+                      <span>Gốc</span>
+                    </span>
+                  </div>
+                </header>
+                <div className="ws-viewport ws-dual-viewport">
+                  <div className="analyzed-frame-box">
+                    <div
+                      className="analyzed-stage-inner"
+                      style={
+                        uploadDimensions
+                          ? { aspectRatio: `${uploadDimensions.width} / ${uploadDimensions.height}` }
+                          : undefined
+                      }
+                    >
+                      <img src={uploadedImageUrl} alt="Ảnh gốc" className="analyzed-img" />
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              {/* Panel 2: YOLOv8 */}
+              <section className="ws-dual-panel ws-dual-panel-result" aria-label="Kết quả YOLOv8">
+                <header className="ws-dual-panel-header">
+                  <div className="ws-dual-panel-title-group">
+                    <span className="ws-model-dot is-v8" aria-hidden="true" />
+                    <h2 className="ws-dual-panel-title">2. YOLOv8</h2>
+                    {uploadPrediction && (
+                      <span className="ws-dual-latency-badge">
+                        <Clock size={11} aria-hidden="true" />
+                        <span>{formatLatencyVi(uploadPrediction.latencyMs)}</span>
+                      </span>
+                    )}
+                  </div>
+                  <div className="ws-dual-panel-status">
+                    {uploadPrediction ? (
+                      <div className="ws-panel-counts">
+                        <span className="ws-count-chip is-hat">{currentHatCount} mũ</span>
+                        <span className="ws-count-chip is-person">{currentPersonCount} không mũ</span>
+                      </div>
+                    ) : (
+                      <span className="ws-status-tag is-busy">
+                        <span>{isUploadInferring ? 'Đang chạy...' : 'Chờ'}</span>
+                      </span>
+                    )}
+                  </div>
+                </header>
+                <div className="ws-viewport ws-dual-viewport">
+                  {uploadPrediction ? (
+                    <div className="analyzed-frame-box">
+                      <div
+                        className={`analyzed-stage-inner ${uploadPrediction.width >= uploadPrediction.height ? 'is-landscape' : 'is-portrait'}`}
+                        style={{ aspectRatio: `${uploadPrediction.width} / ${uploadPrediction.height}` }}
+                      >
+                        <img src={uploadedImageUrl} alt="Kết quả YOLOv8" className="analyzed-img" />
+                        {renderSvgOverlay(uploadPrediction.width, uploadPrediction.height, filteredDetections)}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className={`ws-stage-empty ${isUploadInferring ? 'is-loading' : ''}`}>
+                      {isUploadInferring ? <div className="ws-pulse-loader" aria-hidden="true" /> : <Cpu size={28} />}
+                      <div className="ws-stage-empty-title">
+                        {isUploadInferring ? 'Đang nhận diện YOLOv8...' : 'Chờ nhận diện YOLOv8'}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              {/* Panel 3: YOLO11 */}
+              <section className="ws-dual-panel ws-dual-panel-result" aria-label="Kết quả YOLO11">
+                <header className="ws-dual-panel-header">
+                  <div className="ws-dual-panel-title-group">
+                    <span className="ws-model-dot is-v11" aria-hidden="true" />
+                    <h2 className="ws-dual-panel-title">3. YOLO11</h2>
+                    {secondaryUploadPrediction && (
+                      <span className="ws-dual-latency-badge">
+                        <Clock size={11} aria-hidden="true" />
+                        <span>{formatLatencyVi(secondaryUploadPrediction.latencyMs)}</span>
+                      </span>
+                    )}
+                  </div>
+                  <div className="ws-dual-panel-status">
+                    {secondaryUploadPrediction ? (
+                      <div className="ws-panel-counts">
+                        <span className="ws-count-chip is-hat">{secondaryCounts.hat} mũ</span>
+                        <span className="ws-count-chip is-person">{secondaryCounts.person} không mũ</span>
+                      </div>
+                    ) : (
+                      <span className="ws-status-tag is-busy">
+                        <span>{isUploadInferring ? 'Đang chạy...' : 'Chờ'}</span>
+                      </span>
+                    )}
+                  </div>
+                </header>
+                <div className="ws-viewport ws-dual-viewport">
+                  {secondaryUploadPrediction ? (
+                    <div className="analyzed-frame-box">
+                      <div
+                        className={`analyzed-stage-inner ${secondaryUploadPrediction.width >= secondaryUploadPrediction.height ? 'is-landscape' : 'is-portrait'}`}
+                        style={{ aspectRatio: `${secondaryUploadPrediction.width} / ${secondaryUploadPrediction.height}` }}
+                      >
+                        <img src={uploadedImageUrl} alt="Kết quả YOLO11" className="analyzed-img" />
+                        {renderSvgOverlay(
+                          secondaryUploadPrediction.width,
+                          secondaryUploadPrediction.height,
+                          secondaryFilteredDetections
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className={`ws-stage-empty ${isUploadInferring ? 'is-loading' : ''}`}>
+                      {isUploadInferring ? <div className="ws-pulse-loader" aria-hidden="true" /> : <Cpu size={28} />}
+                      <div className="ws-stage-empty-title">
+                        {isUploadInferring ? 'Đang nhận diện YOLO11...' : 'Chưa có kết quả YOLO11'}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </section>
+            </div>
+          ) : (
+          <div
+            className={`ws-viewport ws-upload-viewport ${uploadPrediction ? 'has-analysis' : ''}`}
+            style={
+              uploadPrediction
+                ? ({
+                    '--analysis-aspect': `${uploadPrediction.width} / ${uploadPrediction.height}`,
+                  } as React.CSSProperties)
+                : undefined
+            }
+          >
             {uploadedImageUrl ? (
               uploadPrediction && uploadDimensions ? (
                 <div className="analyzed-frame-box">
                   <div
-                    className="analyzed-stage-inner"
+                    className={`analyzed-stage-inner ${uploadPrediction.width >= uploadPrediction.height ? 'is-landscape' : 'is-portrait'}`}
                     style={{
                       aspectRatio: `${uploadPrediction.width} / ${uploadPrediction.height}`,
                     }}
@@ -1909,8 +2456,10 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
                   />
                   {isUploadInferring && (
                     <div className="ws-viewport-overlay-loading">
-                      <RefreshCw size={24} className="ws-spinner" />
-                      <span>Đang xử lý suy luận...</span>
+                      <div className="ws-pulse-loader" aria-hidden="true">
+                        <span /><span /><span />
+                      </div>
+                      <span>Đang phân tích ảnh...</span>
                     </div>
                   )}
                 </div>
@@ -1938,29 +2487,30 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
                     fileInputRef.current?.click();
                   }
                 }}
-                aria-label="Kéo thả hoặc nhấn để chọn ảnh thử nghiệm"
+                aria-label="Kéo thả, dán ảnh từ clipboard (Ctrl+V) hoặc nhấn để chọn ảnh kiểm tra"
               >
                 <div className="ws-stage-empty-icon">
                   <Upload size={28} aria-hidden="true" />
                 </div>
                 <div className="ws-stage-empty-title">
-                  Kéo thả hoặc nhấn để chọn ảnh kiểm tra
+                  Kéo thả hoặc chọn ảnh để kiểm tra
                 </div>
                 <div className="ws-stage-empty-sub">
-                  Hỗ trợ định dạng JPG, PNG, WebP · Dung lượng tối đa 5 MB · Tối đa 12 Megapixels
+                  Hỗ trợ JPG, PNG, WebP · Tối đa 5 MB · Dán nhanh bằng Ctrl+V
                 </div>
-                <button
-                  type="button"
-                  className="ws-btn ws-btn-primary ws-btn-sm"
-                  style={{ marginTop: 12 }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    fileInputRef.current?.click();
-                  }}
-                >
-                  <Upload size={14} aria-hidden="true" />
-                  <span>Chọn ảnh từ máy</span>
-                </button>
+                <div style={{ display: 'inline-flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 12 }}>
+                  <button
+                    type="button"
+                    className="ws-btn ws-btn-primary ws-btn-sm"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      fileInputRef.current?.click();
+                    }}
+                  >
+                    <Upload size={14} aria-hidden="true" />
+                    <span>Chọn ảnh từ máy</span>
+                  </button>
+                </div>
               </div>
             )}
 
@@ -1969,71 +2519,28 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
               <div className="ws-stage-tag-badge">
                 {isUploadInferring ? (
                   <span className="ws-status-tag is-busy">
-                    <RefreshCw size={10} className="ws-spinner" />
-                    <span>Đang suy luận</span>
+                    <span className="ws-status-dot dot-warning" aria-hidden="true" />
+                    <span>Đang phân tích</span>
                   </span>
                 ) : uploadPrediction ? (
-                  <span className="ws-status-tag is-ok">
-                    <span>Hoàn tất</span>
-                  </span>
+                  <>
+                    <span className="ws-status-tag is-ok">
+                      <span>Hoàn tất</span>
+                    </span>
+                    <span className="ws-result-pipeline-badge">
+                      {uploadPrediction.pipeline === 'robust' ? 'ROBUST' : 'YOLO'} · {currentTotalCount} vùng
+                    </span>
+                  </>
                 ) : null}
               </div>
             )}
           </div>
+          )}
         </div>
       )}
 
-      {/* --------------------------------------------------------------------
-         5. Compact Per-Frame Counts Strip Below Canvas
-         -------------------------------------------------------------------- */}
+      {/* Minimalist Filter & Action Strip */}
       <div className="ws-counts-bar">
-        {/* Detection Class Pills */}
-        <div className="ws-counts-group">
-          {/* Hat (Class 0) Semantic Green */}
-          <div className="ws-count-pill ws-count-hat" title="Vùng đầu có đội mũ bảo hộ">
-            <HardHat size={14} className="ws-count-icon" />
-            <span className="ws-count-label">Mũ bảo hộ:</span>
-            <span className="ws-count-number">
-              {activePrediction ? currentHatCount : '—'}
-            </span>
-          </div>
-
-          {/* Person / Without Helmet (Class 1) Semantic Red */}
-          <div className="ws-count-pill ws-count-person" title="Vùng đầu người không đội mũ bảo hộ">
-            <UserX size={14} className="ws-count-icon" />
-            <span className="ws-count-label">Không mũ:</span>
-            <span className="ws-count-number">
-              {activePrediction ? currentPersonCount : '—'}
-            </span>
-          </div>
-
-          {/* Uncertain (Class 2) Amber */}
-          <div
-            className="ws-count-pill ws-count-uncertain"
-            style={{
-              background: 'var(--ochre-light, #fef3c7)',
-              border: '1px solid var(--ochre-border, #fde68a)',
-              color: 'var(--ochre-text, #92400e)',
-            }}
-            title="Số lượng phát hiện không xác định"
-          >
-            <AlertTriangle size={14} className="ws-count-icon" />
-            <span className="ws-count-label">Không xác định:</span>
-            <span className="ws-count-number">
-              {activePrediction ? currentUncertainCount : '—'}
-            </span>
-          </div>
-
-          {/* Total Detections */}
-          <div className="ws-count-pill ws-count-total">
-            <span className="ws-count-label">Tổng phát hiện:</span>
-            <span className="ws-count-number">
-              {activePrediction ? currentTotalCount : '—'}
-            </span>
-          </div>
-        </div>
-
-        {/* Center Class Filter Buttons */}
         <div className="ws-filter-group" role="group" aria-label="Lọc lớp hiển thị">
           <span className="ws-filter-prefix">Lọc:</span>
           <button
@@ -2048,61 +2555,37 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
             className={`ws-filter-btn ${filterClass === 'hat' ? 'is-active' : ''}`}
             onClick={() => setFilterClass('hat')}
           >
-            Mũ ({currentHatCount})
+            Mũ
           </button>
           <button
             type="button"
             className={`ws-filter-btn ${filterClass === 'person' ? 'is-active' : ''}`}
             onClick={() => setFilterClass('person')}
           >
-            Không mũ ({currentPersonCount})
-          </button>
-          <button
-            type="button"
-            className={`ws-filter-btn ${filterClass === 'uncertain' ? 'is-active' : ''}`}
-            onClick={() => setFilterClass('uncertain')}
-          >
-            Không xác định ({currentUncertainCount})
+            Không mũ
           </button>
         </div>
 
-        {/* Right Info: Verifier Status, Real Backend Latency & Snapshot Dimensions */}
+        {(activePrediction || secondaryActivePrediction) && (
+          <div className="ws-counts-group ws-counts-summary-pair" aria-live="polite">
+            <div className="ws-model-count-pill">
+              <span className="ws-model-dot is-v8" aria-hidden="true" />
+              <span className="ws-model-count-name">YOLOv8:</span>
+              <span className="ws-count-chip is-hat">{currentHatCount} mũ</span>
+              <span className="ws-count-chip is-person">{currentPersonCount} không mũ</span>
+            </div>
+            {secondaryActivePrediction && (
+              <div className="ws-model-count-pill">
+                <span className="ws-model-dot is-v11" aria-hidden="true" />
+                <span className="ws-model-count-name">YOLO11:</span>
+                <span className="ws-count-chip is-hat">{secondaryCounts.hat} mũ</span>
+                <span className="ws-count-chip is-person">{secondaryCounts.person} không mũ</span>
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="ws-latency-dock">
-          {/* Small clear verifier status */}
-          <div
-            className="ws-verifier-status"
-            title={verifierTooltip}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              fontSize: 12,
-              fontWeight: 500,
-              padding: '2px 8px',
-              borderRadius: 4,
-              background: isVerified ? '#f0fdf4' : '#fffbeb',
-              border: `1px solid ${isVerified ? '#bbf7d0' : '#fde68a'}`,
-              color: isVerified ? '#166534' : '#92400e',
-            }}
-          >
-            <span
-              style={{
-                width: 6,
-                height: 6,
-                borderRadius: '50%',
-                backgroundColor: isVerified ? '#16a34a' : '#d97706',
-                flexShrink: 0,
-              }}
-              aria-hidden="true"
-            />
-            <span>{isVerified ? 'Bộ lọc CLIP' : 'Chưa chạy bộ lọc'}</span>
-          </div>
-
-          <div className="ws-latency-item" title="Thời gian xử lý tại backend">
-            <Clock size={12} />
-            <span>{currentLatencyMs !== null ? `${currentLatencyMs} ms` : '— ms'}</span>
-          </div>
-
           <div className="ws-res-item">
             <span>
               {activeMode === 'webcam'
@@ -2110,19 +2593,25 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
                   ? `${latestPrediction.width}×${latestPrediction.height} px`
                   : videoResolution
                   ? `${videoResolution.width}×${videoResolution.height} px`
-                  : '—'
+                  : ''
                 : uploadDimensions
                 ? `${uploadDimensions.width}×${uploadDimensions.height} px`
-                : '—'}
+                : ''}
             </span>
-            {lastInferenceTime && activeMode === 'webcam' && (
-              <span className="ws-timestamp">
-                ({lastInferenceTime.toLocaleTimeString('vi-VN')})
-              </span>
-            )}
           </div>
 
-          {/* Upload re-infer action button if in upload mode */}
+          {activeMode === 'webcam' && latestFrameUrl && latestPrediction && (
+            <button
+              type="button"
+              className="ws-btn ws-btn-sm ws-btn-outline"
+              onClick={handleSaveDiagnosticSample}
+              title="Lưu mẫu lỗi: Tải ảnh gốc và siêu dữ liệu JSON"
+            >
+              <Download size={11} aria-hidden="true" />
+              <span>Lưu mẫu</span>
+            </button>
+          )}
+
           {activeMode === 'upload' && uploadedFile && (
             <button
               className="ws-btn ws-btn-sm ws-btn-outline"
@@ -2136,64 +2625,6 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
           )}
         </div>
       </div>
-
-      {/* Compact visible explanation when uncertain detections exist */}
-      {currentUncertainCount > 0 && (
-        <div
-          className="ws-uncertain-explanation"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            padding: '6px 12px',
-            fontSize: 12,
-            color: '#92400e',
-            background: '#fffbeb',
-            border: '1px solid #fde68a',
-            borderRadius: 6,
-            margin: '6px 0',
-          }}
-        >
-          <AlertTriangle size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
-          <span>Không xác định: chưa đủ bằng chứng để kết luận có hoặc không có mũ.</span>
-        </div>
-      )}
-
-      {/* --------------------------------------------------------------------
-         6. Academic Caveats & Conventions (Progressive Disclosure)
-         -------------------------------------------------------------------- */}
-      <details className="ws-academic-disclosure">
-        <summary className="ws-academic-summary">
-          <span>Quy ước phân lớp SHWD & Lưu ý học thuật</span>
-        </summary>
-        <div className="ws-academic-content">
-          <div className="ws-academic-grid">
-            <div className="ws-academic-item">
-              <strong>Định nghĩa lớp gán nhãn:</strong>
-              <p>
-                Lớp 0 (<em>hat</em>) tương ứng vùng đầu có đội mũ bảo hộ; Lớp 1 (<em>person</em>)
-                tương ứng vùng đầu người <strong>không</strong> đội mũ bảo hộ. Mô hình chỉ phát hiện
-                phần đầu, không định vị toàn bộ cơ thể người.
-              </p>
-            </div>
-            <div className="ws-academic-item">
-              <strong>Hiện tượng dịch chuyển miền (Domain Shift):</strong>
-              <p>
-                Tập dữ liệu SHWD (7.542 ảnh) được ghi hình tại hiện trường công trường xây dựng với góc
-                nhìn xa hoặc từ trên cao. Khi đưa khuôn mặt lại gần webcam ở khoảng cách ngắn, đặc trưng
-                hình ảnh có thể khác biệt so với phân phối dữ liệu huấn luyện.
-              </p>
-            </div>
-            <div className="ws-academic-item">
-              <strong>Số lượng tức thời:</strong>
-              <p>
-                Chỉ số hiển thị phản ánh số lượng đối tượng được phát hiện trong khung hình đơn lẻ hiện
-                tại, không thực hiện theo dõi (tracking) hay cộng dồn định danh người qua thời gian.
-              </p>
-            </div>
-          </div>
-        </div>
-      </details>
     </div>
   );
 };

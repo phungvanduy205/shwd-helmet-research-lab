@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "test:metrics": "node scripts/check-metric-delta.cjs",
+    "test:comparison": "node scripts/check-model-comparison.cjs",
     "preview": "vite preview"
   },
   "dependencies": {

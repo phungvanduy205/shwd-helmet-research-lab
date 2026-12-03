@@ -19,6 +19,7 @@ export interface MetricDeltaProps {
   referenceLabel?: string;
   suppressDelta?: boolean;
   suppressReason?: string;
+  compactSuppress?: boolean;
   hideUnavailable?: boolean;
   className?: string;
 }
@@ -35,12 +36,16 @@ export const MetricDelta: React.FC<MetricDeltaProps> = ({
   referenceLabel,
   suppressDelta = false,
   suppressReason,
+  compactSuppress = true,
   hideUnavailable = false,
   className = '',
 }) => {
   // If suppressed due to hardware/timing mismatch or condition disparity
   if (suppressDelta && isSafeFinite(current) && isSafeFinite(previous)) {
     const tip = suppressReason || 'khác/chưa rõ điều kiện, chỉ tham khảo';
+    const displayLabel = compactSuppress
+      ? (suppressReason && suppressReason.length <= 16 ? suppressReason : 'Tham khảo')
+      : (suppressReason || 'khác/chưa rõ điều kiện, chỉ tham khảo');
     return (
       <span
         className={`md-badge md-suppressed ${className}`}
@@ -48,7 +53,7 @@ export const MetricDelta: React.FC<MetricDeltaProps> = ({
         aria-label={`Không so sánh tốc độ: ${tip}`}
         role="status"
       >
-        <span className="md-value">khác/chưa rõ điều kiện, chỉ tham khảo</span>
+        <span className="md-value">{displayLabel}</span>
       </span>
     );
   }
@@ -79,7 +84,7 @@ export const MetricDelta: React.FC<MetricDeltaProps> = ({
         </span>
       )}
       <span className="md-value">{result.formattedDelta}</span>
-      {showLabel && (
+      {showLabel && result.status !== 'unavailable' && (
         <span className="md-label">({result.labelVi})</span>
       )}
     </span>

@@ -134,6 +134,17 @@ def validate_config(config: dict[str, Any], root: Path) -> tuple[dict[str, Any],
             validated_cat_prompts.append(prompt)
         validated_negative[cat] = validated_cat_prompts
 
+    category_thresholds = config.get("negativeCategoryThresholds", {})
+    if not isinstance(category_thresholds, dict):
+        raise ValueError("negativeCategoryThresholds must be a category-to-margin dictionary")
+    validated_category_thresholds = {}
+    for category, margin in category_thresholds.items():
+        if category not in validated_negative:
+            raise ValueError(f"Unknown negativeCategoryThresholds category: {category!r}")
+        if type(margin) not in (int, float) or not math.isfinite(margin) or not -2 <= margin <= 2:
+            raise ValueError("negativeCategoryThresholds values must be finite numbers in [-2, 2]")
+        validated_category_thresholds[category] = float(margin)
+
     threshold = config.get("threshold")
     if (
         type(threshold) not in (int, float)
@@ -171,6 +182,37 @@ def validate_config(config: dict[str, Any], root: Path) -> tuple[dict[str, Any],
     else:
         validated_min_pos_cos = None
 
+    scene_gate = config.get("sceneGate")
+    if scene_gate is not None:
+        if not isinstance(scene_gate, dict):
+            raise ValueError("sceneGate must be a dictionary")
+        sg_cat = scene_gate.get("category")
+        if not isinstance(sg_cat, str) or not sg_cat.strip():
+            raise ValueError("sceneGate category must be a non-empty string")
+        if sg_cat not in validated_negative:
+            raise ValueError(f"Unknown sceneGate category: {sg_cat!r}")
+        sg_thresh = scene_gate.get("threshold")
+        if (
+            type(sg_thresh) not in (int, float)
+            or isinstance(sg_thresh, bool)
+            or not math.isfinite(sg_thresh)
+            or not (-2.0 <= float(sg_thresh) <= 2.0)
+        ):
+            raise ValueError(
+                f"sceneGate threshold must be a finite float in [-2.0, 2.0], got {sg_thresh!r}"
+            )
+        sg_rationale = scene_gate.get("rationale")
+        if sg_rationale is not None and not isinstance(sg_rationale, str):
+            raise ValueError("sceneGate rationale must be a string")
+        validated_scene_gate: dict[str, Any] | None = {
+            "category": sg_cat,
+            "threshold": float(sg_thresh),
+        }
+        if sg_rationale is not None:
+            validated_scene_gate["rationale"] = sg_rationale
+    else:
+        validated_scene_gate = None
+
     validated = dict(config)
     validated["scoringProtocol"] = EXPECTED_SCORING_PROTOCOL
     validated["threshold"] = float(threshold)
@@ -178,7 +220,10 @@ def validate_config(config: dict[str, Any], root: Path) -> tuple[dict[str, Any],
     validated["minSide"] = int(min_side)
     validated["positivePrompts"] = list(positive_prompts)
     validated["negativePrompts"] = validated_negative
+    validated["negativeCategoryThresholds"] = validated_category_thresholds
     validated["minPositiveCosine"] = validated_min_pos_cos
+    if validated_scene_gate is not None:
+        validated["sceneGate"] = validated_scene_gate
 
     return validated, resolved_weights
 
@@ -215,9 +260,14 @@ class HelmetVerifier:
             cat: list(prompts) for cat, prompts in config["negativePrompts"].items()
         }
         self.negative_categories: list[str] = list(self.negative_prompts.keys())
+        self.category_thresholds = dict(config.get("negativeCategoryThresholds", {}))
         min_pos_cos = config.get("minPositiveCosine")
         self.min_positive_cosine: float | None = (
             float(min_pos_cos) if min_pos_cos is not None else None
+        )
+        sg = config.get("sceneGate")
+        self.scene_gate: dict[str, Any] | None = (
+            copy.deepcopy(sg) if isinstance(sg, dict) else None
         )
 
         if tokenize_fn is None:
@@ -302,7 +352,63 @@ class HelmetVerifier:
                 else "margin-only-v1"
             ),
             "minPositiveCosine": self.min_positive_cosine,
+            **({"negativeCategoryThresholds": dict(self.category_thresholds)} if self.category_thresholds else {}),
+            **({"sceneGate": copy.deepcopy(self.scene_gate)} if self.scene_gate is not None else {}),
         }
+
+    def scene_category_margin(self, picture: Image.Image, category: str) -> float:
+        """Compute full-image positive prototype cosine minus selected negative category cosine.
+
+        Encodes the full image once without mutating any detections or state.
+        Fails closed with ValueError on invalid input or RuntimeError on encoder/math failure.
+        """
+        if picture is None or not hasattr(picture, "width") or not hasattr(picture, "height"):
+            raise ValueError("picture must be a valid PIL Image")
+        pic_w, pic_h = picture.width, picture.height
+        if pic_w <= 0 or pic_h <= 0:
+            raise ValueError("Image dimensions must be positive")
+        if not isinstance(category, str) or not category.strip():
+            raise ValueError("category must be a non-empty string")
+        if category not in self.negative_categories:
+            raise ValueError(f"Unknown negative category: {category!r}")
+
+        cat_idx = self.negative_categories.index(category)
+        crop_img = picture if picture.mode == "RGB" else picture.convert("RGB")
+
+        try:
+            with self._lock, torch.inference_mode():
+                batch_tensor = torch.stack([self._preprocess(crop_img)]).to(self._device)
+                feats = self._model.encode_image(batch_tensor).float()
+                if not torch.all(torch.isfinite(feats)):
+                    raise RuntimeError("CLIP image encoding produced non-finite features")
+
+                norms = feats.norm(dim=-1, keepdim=True)
+                if torch.any(norms == 0) or not torch.all(torch.isfinite(norms)):
+                    raise RuntimeError("CLIP image feature norm is zero or non-finite")
+                norm_feats = feats / norms
+                if not torch.all(torch.isfinite(norm_feats)):
+                    raise RuntimeError("Normalized CLIP image features contain non-finite values")
+
+                pos_cos = torch.matmul(norm_feats, self._prototype.t()).squeeze(-1)
+                cat_proto = self._neg_prototypes[cat_idx : cat_idx + 1]
+                neg_cos = torch.matmul(norm_feats, cat_proto.t()).squeeze(-1)
+                margin = pos_cos - neg_cos
+
+                if not (
+                    torch.all(torch.isfinite(pos_cos))
+                    and torch.all(torch.isfinite(neg_cos))
+                    and torch.all(torch.isfinite(margin))
+                ):
+                    raise RuntimeError("Cosine similarity computation yielded non-finite values")
+
+                val = float(margin.item())
+                if not math.isfinite(val):
+                    raise RuntimeError("Computed scene margin is non-finite")
+                return val
+        except RuntimeError:
+            raise
+        except Exception as exc:
+            raise RuntimeError(f"CLIP image encoding failed: {exc}") from exc
 
     def _make_uncertain(self, raw_det: dict[str, Any], reason: str) -> dict[str, Any]:
         """Construct rejected detection dict preserving raw confidence and box."""
@@ -323,7 +429,10 @@ class HelmetVerifier:
         return item
 
     def verify(
-        self, picture: Image.Image, detections: list[dict[str, Any]]
+        self,
+        picture: Image.Image,
+        detections: list[dict[str, Any]],
+        allow_small_heads: bool = False,
     ) -> list[dict[str, Any]]:
         """Verify helmet detections against CLIP prototype and negative prompts.
 
@@ -390,17 +499,87 @@ class HelmetVerifier:
                 continue
 
             # Shorter side check against minSide
-            if orig_w < self.min_side or orig_h < self.min_side:
+            cand_side = min(orig_w, orig_h)
+            eff_min_side = self.min_side
+            if allow_small_heads:
+                conf_val = det.get("confidence")
+                if conf_val is None:
+                    conf_val = det.get("rawConfidence")
+                try:
+                    conf_f = float(conf_val)
+                except (TypeError, ValueError):
+                    conf_f = float("-inf")
+                raw_cls = det.get("rawClassId", det.get("classId"))
+                has_origin_or_rescue = (
+                    (isinstance(det.get("rescue"), dict) and bool(det["rescue"]))
+                    or (isinstance(det.get("origin"), dict) and bool(det["origin"]))
+                    or (
+                        isinstance(det.get("classification"), dict)
+                        and (
+                            bool(det["classification"].get("smallHeadProfileSha256"))
+                            or det["classification"].get("contextRule") in {
+                                "native-small-head-maximum-context",
+                                "small-head-verifier-candidate",
+                                "small-head-maximum-hardhat-probability",
+                                "small-head-detector-semantic-veto",
+                            }
+                        )
+                    )
+                    or (
+                        isinstance(det.get("association"), dict)
+                        and (
+                            (isinstance(det["association"].get("rescue"), dict) and bool(det["association"]["rescue"]))
+                            or (isinstance(det["association"].get("origin"), dict) and bool(det["association"]["origin"]))
+                            or det["association"].get("source") == "small_head_rescue"
+                            or (
+                                isinstance(det["association"].get("candidate"), dict)
+                                and (
+                                    (isinstance(det["association"]["candidate"].get("rescue"), dict) and bool(det["association"]["candidate"]["rescue"]))
+                                    or (isinstance(det["association"]["candidate"].get("origin"), dict) and bool(det["association"]["candidate"]["origin"]))
+                                    or det["association"]["candidate"].get("association", {}).get("source") == "small_head_rescue"
+                                )
+                            )
+                        )
+                    )
+                )
+                is_small_candidate = (
+                    det.get("classId") == 0
+                    and raw_cls == 0
+                    and math.isfinite(conf_f)
+                    and conf_f >= 0.05
+                    and has_origin_or_rescue
+                    and 8.0 <= cand_side
+                )
+                if is_small_candidate:
+                    eff_min_side = 8
+
+            if orig_w < eff_min_side or orig_h < eff_min_side:
                 results.append(self._make_uncertain(det, reason="small_region"))
                 continue
 
+            # Reuse the classifier's crop; do not focus an already focused head
+            # again or alter the calibrated baseline crop policy.
+            fc_box = [c_x1, c_y1, c_x2, c_y2]
+            classification = det.get("classification")
+            if isinstance(classification, dict) and classification.get("cropStrategy") == "large-upper-body-head-focus":
+                focused = classification.get("focusedBox")
+                if focused is None and isinstance(classification.get("sourceBox"), (list, tuple)):
+                    from backend.head_cascade import _classification_box
+                    focused = _classification_box(classification["sourceBox"], pic_w, pic_h, {"crop_large_upper_body": True})
+                if isinstance(focused, (list, tuple)) and len(focused) == 4:
+                    if all(type(v) in (int, float) and math.isfinite(v) for v in focused) and focused[2] > focused[0] and focused[3] > focused[1]:
+                        fc_box = focused
+            fc_x1, fc_y1, fc_x2, fc_y2 = float(fc_box[0]), float(fc_box[1]), float(fc_box[2]), float(fc_box[3])
+            fc_w = max(0.0, fc_x2 - fc_x1)
+            fc_h = max(0.0, fc_y2 - fc_y1)
+
             # Crop expansion on each side: floor left/top, ceil right/bottom, clamped to bounds
-            exp_w = self.crop_expansion * orig_w
-            exp_h = self.crop_expansion * orig_h
-            crop_x1 = max(0, int(math.floor(c_x1 - exp_w)))
-            crop_y1 = max(0, int(math.floor(c_y1 - exp_h)))
-            crop_x2 = min(pic_w, int(math.ceil(c_x2 + exp_w)))
-            crop_y2 = min(pic_h, int(math.ceil(c_y2 + exp_h)))
+            exp_w = self.crop_expansion * fc_w
+            exp_h = self.crop_expansion * fc_h
+            crop_x1 = max(0, int(math.floor(fc_x1 - exp_w)))
+            crop_y1 = max(0, int(math.floor(fc_y1 - exp_h)))
+            crop_x2 = min(pic_w, int(math.ceil(fc_x2 + exp_w)))
+            crop_y2 = min(pic_h, int(math.ceil(fc_y2 + exp_h)))
 
             if crop_x2 <= crop_x1 or crop_y2 <= crop_y1:
                 results.append(self._make_uncertain(det, reason="invalid_box"))
@@ -444,7 +623,7 @@ class HelmetVerifier:
                     # Cosine similarities
                     pos_cos = torch.matmul(norm_feats, self._prototype.t()).squeeze(-1)
                     neg_cos_all = torch.matmul(norm_feats, self._neg_prototypes.t())
-                    neg_cos, _ = torch.max(neg_cos_all, dim=-1)
+                    neg_cos, neg_indices = torch.max(neg_cos_all, dim=-1)
                     margins = pos_cos - neg_cos
 
                     if not (
@@ -466,8 +645,22 @@ class HelmetVerifier:
                 m_val = float(margins[idx].item())
                 p_val = float(pos_cos[idx].item())
                 n_val = float(neg_cos[idx].item())
+                category_margins = {
+                    category: p_val - float(neg_cos_all[idx, self.negative_categories.index(category)].item())
+                    for category in self.category_thresholds
+                }
+                failed_categories = [
+                    category for category, margin in category_margins.items()
+                    if margin < self.category_thresholds[category]
+                ]
+                category_evidence = {
+                    "negativeCategory": self.negative_categories[int(neg_indices[idx].item())],
+                    "categoryMargins": category_margins,
+                    "categoryThresholds": dict(self.category_thresholds),
+                    "rejectedCategories": failed_categories,
+                }
 
-                is_verified = (m_val >= self.threshold) and (
+                is_verified = not failed_categories and (m_val >= self.threshold) and (
                     self.min_positive_cosine is None or p_val >= self.min_positive_cosine
                 )
 
@@ -483,6 +676,7 @@ class HelmetVerifier:
                         "method": "clip",
                         "threshold": self.threshold,
                         "minPositiveCosine": self.min_positive_cosine,
+                        **category_evidence,
                     }
                     results[target_idx] = item
                 else:
@@ -490,7 +684,7 @@ class HelmetVerifier:
                     item["classId"] = 2
                     item["label"] = "uncertain"
                     item["rawClassId"] = 0
-                    reason = (
+                    reason = "non_industrial_helmet" if failed_categories else (
                         "insufficient_helmet_evidence"
                         if (self.min_positive_cosine is not None and p_val < self.min_positive_cosine)
                         else "non_helmet_or_ambiguous"
@@ -504,10 +698,17 @@ class HelmetVerifier:
                         "method": "clip",
                         "threshold": self.threshold,
                         "minPositiveCosine": self.min_positive_cosine,
+                        **category_evidence,
                     }
                     results[target_idx] = item
 
         return [r for r in results if r is not None]
+
+    def verify_small_heads(
+        self, picture: Image.Image, detections: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        """Verify helmet detections allowing small-head candidates in [8, 16) px."""
+        return self.verify(picture, detections, allow_small_heads=True)
 
 
 def load_verifier(

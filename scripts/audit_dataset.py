@@ -3,17 +3,22 @@ import hashlib
 import json
 import math
 import re
+import sys
 from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 
 def main():
-    dataset = ROOT / "datasets/shwd_yolo_v1"
+    from backend.dataset import get_dataset_root
+    dataset = get_dataset_root().resolve()
+    catalog = json.loads((dataset / "manifest.json").read_text(encoding="utf-8"))
+    expected_by_split = {split: sum(1 for row in catalog if row.get("split") == split) for split in ("train", "val", "test")}
     rows, seen, fingerprint = [], {}, hashlib.sha256()
     errors, duplicates = [], []
-    for split, expected in (("train", 4823), ("val", 1205), ("test", 1514)):
+    for split, expected in expected_by_split.items():
         images = sorted(path for path in (dataset / "images" / split).iterdir() if path.suffix.lower() in (".jpg", ".jpeg", ".png"))
         labels = {path.stem for path in (dataset / "labels" / split).glob("*.txt")}
         counts = Counter()
@@ -52,7 +57,7 @@ def main():
     repair_manifest = {"method": "Ultralytics JPEG verification restored missing/corrupt JPEG end markers in extracted copies; original ZIP preserved",
                        "files": [f"{split}/{name}" for split, name in sorted(repairs)]}
     (ROOT / "docs/jpeg-repairs.json").write_text(json.dumps(repair_manifest, indent=2), encoding="utf-8")
-    result = {"splits": rows, "contentSha256": fingerprint.hexdigest(), "errors": errors,
+    result = {"datasetRoot": str(dataset), "splits": rows, "contentSha256": fingerprint.hexdigest(), "errors": errors,
               "exactFileDuplicates": duplicates, "nearDuplicates": "Not assessed; visual similarity can remain",
               "jpegRepairsRecorded": len(repairs)}
     (ROOT / "docs/dataset-audit.json").write_text(json.dumps(result, indent=2), encoding="utf-8")

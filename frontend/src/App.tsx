@@ -5,8 +5,13 @@ import { ImportedRun } from './types/experiments';
 import { loadStoredRuns } from './utils/storage';
 import { validateImportPayload } from './utils/validation';
 import { LocalExperiments, LocalExperimentState } from './components/LocalExperiments';
-import { TrainingProgress } from './components/TrainingProgress';
-import { InteractionFeedback } from './components/InteractionFeedback';
+
+const ScreenLoading: React.FC<{ label?: string }> = ({ label = 'Đang tải dữ liệu...' }) => (
+  <div className="ws-screen-fallback" role="status" aria-live="polite">
+    <span className="ws-loading-spinner" aria-hidden="true" />
+    <span>{label}</span>
+  </div>
+);
 // Lazy load inactive research screens and VideoScreen for high app load performance
 const VideoScreen = React.lazy(() =>
   import('./screens/VideoScreen').then(m => ({ default: m.VideoScreen }))
@@ -19,9 +24,6 @@ const DatasetScreen = React.lazy(() =>
 );
 const ExperimentScreen = React.lazy(() =>
   import('./screens/ExperimentScreen').then(m => ({ default: m.ExperimentScreen }))
-);
-const MethodologyScreen = React.lazy(() =>
-  import('./screens/MethodologyScreen').then(m => ({ default: m.MethodologyScreen }))
 );
 const OverviewScreen = React.lazy(() =>
   import('./screens/OverviewScreen').then(m => ({ default: m.OverviewScreen }))
@@ -84,7 +86,6 @@ export const App: React.FC = () => {
 
   return (
     <div className="app-container">
-      <InteractionFeedback />
       {/* Compact Horizontal Top Navigation */}
       <Navigation
         activeTab={activeTab}
@@ -104,7 +105,7 @@ export const App: React.FC = () => {
           {activeTab === 'camera' && (
             <>
               {detectionSource === 'video' ? (
-                <Suspense fallback={<div className="ws-screen-fallback">Đang nạp mô-đun Video...</div>}>
+                <Suspense fallback={<ScreenLoading label="Đang nạp mô-đun Video..." />}>
                   <VideoScreen onSourceChange={setDetectionSource} />
                 </Suspense>
               ) : (
@@ -113,48 +114,27 @@ export const App: React.FC = () => {
                   onSourceChange={setDetectionSource}
                 />
               )}
-
-              <LocalExperiments
-                state={localState}
-                runs={localRuns}
-                error={localError}
-                detailed={false}
-                onShowDetails={() => setActiveTab('experiments')}
-                initialLoading={initialLoading}
-              />
             </>
           )}
 
           {activeTab === 'overview' && (
-            <Suspense fallback={<div className="ws-screen-fallback">Đang nạp Tổng quan...</div>}>
-              {initialLoading && !localState && !localError && (
-                <TrainingProgress mode="placeholder" />
-              )}
-              {localState?.training?.available && (
-                <TrainingProgress
-                  training={localState.training}
-                  isPollingError={Boolean(localError)}
-                  mode="compact"
-                  onNavigateToExperiments={() => setActiveTab('experiments')}
-                />
-              )}
+            <Suspense fallback={<ScreenLoading label="Đang nạp Tổng quan..." />}>
               <OverviewScreen
                 onNavigateToCamera={() => { setDetectionSource("camera"); setActiveTab("camera"); }}
                 onNavigateToDataset={() => setActiveTab('dataset')}
                 onNavigateToExperiments={() => setActiveTab('experiments')}
-                onNavigateToMethodology={() => setActiveTab('methodology')}
               />
             </Suspense>
           )}
 
           {activeTab === 'dataset' && (
-            <Suspense fallback={<div className="ws-screen-fallback">Đang nạp Dữ liệu...</div>}>
+            <Suspense fallback={<ScreenLoading label="Đang nạp Dữ liệu..." />}>
               <DatasetScreen />
             </Suspense>
           )}
 
           {activeTab === 'experiments' && (
-            <Suspense fallback={<div className="ws-screen-fallback">Đang nạp Thực nghiệm...</div>}>
+            <Suspense fallback={<ScreenLoading label="Đang nạp Thực nghiệm..." />}>
               <ExperimentScreen
                 importedRuns={importedRuns}
                 serverRuns={localRuns}
@@ -174,17 +154,13 @@ export const App: React.FC = () => {
           )}
 
           {activeTab === 'comparison' && (
-            <Suspense fallback={<div className="ws-screen-fallback">Đang nạp So sánh...</div>}>
+            <Suspense fallback={<ScreenLoading label="Đang nạp So sánh..." />}>
               <ComparisonScreen
                 importedRuns={allRuns}
                 onNavigateToExperiments={() => setActiveTab('experiments')}
+                training={localState?.training}
+                trainingError={Boolean(localError)}
               />
-            </Suspense>
-          )}
-
-          {activeTab === 'methodology' && (
-            <Suspense fallback={<div className="ws-screen-fallback">Đang nạp Phương pháp...</div>}>
-              <MethodologyScreen />
             </Suspense>
           )}
         </div>

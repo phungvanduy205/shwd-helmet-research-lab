@@ -23,6 +23,8 @@ def main():
     subprocess.run([sys.executable, "-X", "utf8", "-m", "unittest", "backend.test_app", "scripts.test_analysis", "-v"], cwd=ROOT, check=True)
     from fastapi.testclient import TestClient
     from backend.app import app
+    from backend.dataset import get_dataset_root
+    selected_dataset = get_dataset_root().resolve()
     client = TestClient(app)
     health = client.get("/api/health").json()
     checks = []
@@ -44,7 +46,7 @@ def main():
             if row["image"] not in selected:
                 selected.append(row["image"])
         for name in selected:
-            path = ROOT / "datasets/shwd_yolo_v1/images/test" / name
+            path = selected_dataset / "images/test" / name
             response = client.post(f"/api/predict?model={key}&confidence=0.35", files={"file": (name, path.read_bytes(), "image/jpeg")})
             if response.status_code != 200:
                 raise RuntimeError(f"Actual inference failed: {key}: {response.text}")

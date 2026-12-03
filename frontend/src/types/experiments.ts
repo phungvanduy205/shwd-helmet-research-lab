@@ -1,7 +1,8 @@
 import { SplitType } from './dataset';
 
 export type ModelType = 'YOLOv8' | 'YOLO11';
-export type ModelVariant = 'n' | 's' | 'm' | 'l' | 'x';
+// The project evaluates the nano checkpoints for the two selected architectures only.
+export type ModelVariant = 'n';
 
 export interface ProposedConfig {
   model: ModelType;

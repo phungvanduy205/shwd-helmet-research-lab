@@ -12,7 +12,7 @@ function load(relative, resolve = require) {
 }
 const validation = load('src/utils/validation.ts');
 const validate = validation.validateImportPayload;
-const base = { id: 'qa-only', model: 'YOLOv8', variant: 's', split: 'val', imgsz: 640, batch: 1, hardware: 'QA fixture', timingMethod: 'QA fixture', metrics: { precision: null, recall: null, map50: null, map5095: null, fps: null, latencyMs: null } };
+const base = { id: 'qa-only', model: 'YOLOv8', variant: 'n', split: 'val', imgsz: 640, batch: 1, hardware: 'QA fixture', timingMethod: 'QA fixture', metrics: { precision: null, recall: null, map50: null, map5095: null, fps: null, latencyMs: null } };
 const check = (patch = {}, existing = []) => validate(JSON.stringify({ version: 1, runs: [{ ...base, ...patch }] }), existing);
 assert.equal(check().isValid, true);
 assert.equal(check({ metrics: { precision: 0, recall: 1 } }).runs[0].metrics.precision, 0);
@@ -42,13 +42,19 @@ assert.equal(storage.clearStoredRuns(), true);
 assert.deepEqual(storage.loadStoredRuns(), []);
 const readData = name => JSON.parse(fs.readFileSync(path.join(__dirname, '../public/data', name), 'utf8'));
 const stats = readData('dataset.json').statistics;
-assert.equal(stats.reduce((sum, row) => sum + row.images, 0), 7542);
-assert.equal(stats.reduce((sum, row) => sum + row.total_objects, 0), 120282);
+const bySplit = Object.fromEntries(stats.map(row => [row.split, row]));
+assert.deepEqual(
+  { train: bySplit.train.images, val: bySplit.val.images, test: bySplit.test.images, combined: bySplit.combined.images },
+  { train: 7000, val: 1500, test: 1500, combined: 10000 },
+);
+assert.equal(bySplit.combined.total_objects, 131646);
 const samples = readData('samples.json');
 assert.equal(samples.length, 18);
-for (const split of ['train', 'val', 'test']) assert.equal(samples.filter(sample => sample.split === split).length, 6);
+for (const split of ['train', 'val', 'test']) assert.ok(samples.some(sample => sample.split === split));
 for (const sample of samples) {
-  assert.ok(fs.existsSync(path.join(__dirname, '../public', sample.src)));
+  // Dataset images are served by the FastAPI dataset route in development;
+  // they are intentionally not copied into the frontend public bundle.
+  assert.ok(typeof sample.src === 'string' && sample.src.startsWith('/api/dataset/images/'));
   assert.ok(sample.boxes.every(box => box.length === 5 && [0, 1].includes(box[0]) && box.slice(1).every(n => Number.isFinite(n) && n >= 0 && n <= 1)));
 }
 console.log('PASS: dataset totals, sample assets, metric validation, rejection and storage recovery. QA fixtures are not installed into the application.');

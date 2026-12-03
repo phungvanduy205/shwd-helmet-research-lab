@@ -1,5 +1,4 @@
 import {
-  BookOpen,
   Camera,
   Database,
   GitCompare,
@@ -10,9 +9,8 @@ import {
   X,
 } from 'lucide-react';
 import React, { useEffect, useRef } from 'react';
-import { DATASET_TOTALS } from '../constants/datasetData';
 
-export type NavTab = 'camera' | 'dataset' | 'experiments' | 'comparison' | 'overview' | 'methodology';
+export type NavTab = 'camera' | 'dataset' | 'experiments' | 'comparison' | 'overview';
 
 interface NavigationProps {
   activeTab: NavTab;
@@ -27,7 +25,7 @@ export const Navigation: React.FC<NavigationProps> = ({
   onSelectTab,
   mobileOpen,
   setMobileOpen,
-  importedRunsCount,
+  importedRunsCount: _importedRunsCount,
 }) => {
   const drawerRef = useRef<HTMLDivElement>(null);
 
@@ -74,10 +72,6 @@ export const Navigation: React.FC<NavigationProps> = ({
     onSelectTab(tab);
     setMobileOpen(false);
   };
-
-  const statusText = importedRunsCount > 0
-    ? `${importedRunsCount} lượt đo cục bộ`
-    : `${DATASET_TOTALS.images.toLocaleString('vi-VN')} ảnh SHWD`;
 
   return (
     <header className="lab-header">
@@ -133,9 +127,6 @@ export const Navigation: React.FC<NavigationProps> = ({
           >
             <SlidersHorizontal size={16} />
             <span>Thực nghiệm</span>
-            {importedRunsCount > 0 && (
-              <span className="lab-nav-badge">{importedRunsCount}</span>
-            )}
           </button>
 
           <button
@@ -146,23 +137,10 @@ export const Navigation: React.FC<NavigationProps> = ({
             <GitCompare size={16} />
             <span>So sánh</span>
           </button>
-
-          <button
-            className={`lab-nav-item ${activeTab === 'methodology' ? 'active' : ''}`}
-            onClick={() => handleSelect('methodology')}
-            aria-current={activeTab === 'methodology' ? 'page' : undefined}
-          >
-            <BookOpen size={16} />
-            <span>Phương pháp</span>
-          </button>
         </nav>
 
         {/* Header Utilities Right */}
         <div className="lab-header-right">
-          <span className="header-status-pill" title="Trạng thái tập dữ liệu và thực nghiệm">
-            <span>{statusText}</span>
-          </span>
-
           {/* Mobile Hamburger Button */}
           <button
             className="mobile-menu-btn"
@@ -231,9 +209,6 @@ export const Navigation: React.FC<NavigationProps> = ({
                 <SlidersHorizontal size={16} />
                 <span>Thực nghiệm mô hình</span>
               </div>
-              {importedRunsCount > 0 && (
-                <span className="badge badge-amber">{importedRunsCount}</span>
-              )}
             </button>
 
             <button
@@ -246,19 +221,8 @@ export const Navigation: React.FC<NavigationProps> = ({
               </div>
             </button>
 
-            <button
-              className={`mobile-drawer-link ${activeTab === 'methodology' ? 'active' : ''}`}
-              onClick={() => handleSelect('methodology')}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <BookOpen size={16} />
-                <span>Phương pháp &amp; IoU</span>
-              </div>
-            </button>
-
             <div className="mobile-drawer-footer">
-              <div style={{ fontWeight: 600 }}>Tập SHWD: {DATASET_TOTALS.images.toLocaleString('vi-VN')} ảnh &middot; {DATASET_TOTALS.totalObjects.toLocaleString('vi-VN')} nhãn</div>
-              <div style={{ color: 'var(--text-faint)', marginTop: 4 }}>Phùng Văn Duy &amp; Triệu Tiến Đạt &middot; Phòng thí nghiệm Thị giác máy tính</div>
+              <div style={{ color: 'var(--text-faint)', marginTop: 4 }}>SHWD Helmet Detection · YOLOv8n &amp; YOLO11n</div>
             </div>
           </div>
         </>

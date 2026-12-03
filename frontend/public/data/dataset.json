@@ -1,46 +1,72 @@
 {
-  "source": "shwd_yolo_v1.zip",
-  "statistics": [
-    {
-      "split": "train",
-      "images": 4823,
-      "hat_objects": 5840,
-      "person_objects": 70779,
-      "total_objects": 76619,
-      "images_with_hat": 2025,
-      "images_with_person": 3069,
-      "empty_images": 0
-    },
-    {
-      "split": "val",
-      "images": 1205,
-      "hat_objects": 1282,
-      "person_objects": 17967,
-      "total_objects": 19249,
-      "images_with_hat": 506,
-      "images_with_person": 767,
-      "empty_images": 0
-    },
-    {
-      "split": "test",
-      "images": 1514,
-      "hat_objects": 1876,
-      "person_objects": 22538,
-      "total_objects": 24414,
-      "images_with_hat": 661,
-      "images_with_person": 946,
-      "empty_images": 0
-    }
-  ],
+  "source": "shwd_reviewed_v11",
+  "version": "v11",
+  "seed": 42,
+  "seed42": 42,
+  "splitMode": "append_preserve_base_70_15_15",
   "mapping": {
     "0": "hat",
     "1": "person"
   },
-  "seed": 42,
-  "splitMode": "official",
+  "manifestSha": "fa9bada692f2020edb6de63d2ac2a95b781eba5e063797ce1c2707b01e4c545c",
+  "counts": {
+    "combined": {
+      "train": 7000,
+      "val": 1500,
+      "test": 1500,
+      "total": 10000
+    }
+  },
+  "statistics": [
+    {
+      "split": "train",
+      "images": 7000,
+      "hat_objects": 11850,
+      "person_objects": 78184,
+      "total_objects": 90034,
+      "images_with_hat": 3447,
+      "images_with_person": 4078,
+      "empty_images": 0
+    },
+    {
+      "split": "val",
+      "images": 1500,
+      "hat_objects": 3105,
+      "person_objects": 19686,
+      "total_objects": 22791,
+      "images_with_hat": 932,
+      "images_with_person": 703,
+      "empty_images": 0
+    },
+    {
+      "split": "test",
+      "images": 1500,
+      "hat_objects": 2807,
+      "person_objects": 16014,
+      "total_objects": 18821,
+      "images_with_hat": 871,
+      "images_with_person": 771,
+      "empty_images": 0
+    },
+    {
+      "split": "combined",
+      "images": 10000,
+      "hat_objects": 17762,
+      "person_objects": 113884,
+      "total_objects": 131646,
+      "images_with_hat": 5250,
+      "images_with_person": 5552,
+      "empty_images": 0
+    }
+  ],
   "notes": [
-    "person labels represent heads without safety helmets, not full bodies",
-    "Near duplicates and camera grouping were not automatically resolved",
-    "No training metrics or model weights are supplied"
+    "Dataset expanded from 9980 to 10000 total images.",
+    "Exact 70/15/15 train/val/test splits preserved across base and additions.",
+    "Class 0 represents construction hardhat worn on head.",
+    "Class 1 represents head without construction hardhat (never full-body person).",
+    "Visual review performed by coordinator visual review tooling; human_reviewed is false.",
+    "Audit state is pending_independent_audit.",
+    "Catalog audit passed: 10,000 images with exact 7,000/1,500/1,500 split.",
+    "Retraining and model accuracy must be measured separately on the new validation and test sets."
   ]
 }
