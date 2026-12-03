@@ -56,3 +56,6 @@ Archive/*
 
 artifacts/
 tmp/
+.agents/
+AGENTS.md
+CLAUDE.md
