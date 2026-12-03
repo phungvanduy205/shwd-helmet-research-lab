@@ -45,7 +45,13 @@
 
 ## 3. Cài đặt & Khởi chạy
 
-### Cài đặt nhanh (Windows PowerShell)
+### Bước 1: Tải dữ liệu & trọng số mô hình (bắt buộc để chạy đủ web & suy luận)
+
+- Tải gói `SHWD_Data_And_Models.zip` (gồm `datasets/`, `runs/` và `backend/models/`) từ Google Drive:
+  https://drive.google.com/drive/folders/1RNbDO88MHB9MngC6Iz1rRSqBAKeYY7af?usp=sharing
+- Giải nén trực tiếp vào **thư mục gốc của dự án** sao cho các thư mục `datasets/`, `runs/` và `backend/models/` nằm ngang hàng với `backend/`, `frontend/`.
+
+### Bước 2: Cài đặt nhanh (Windows PowerShell)
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\setup.ps1
