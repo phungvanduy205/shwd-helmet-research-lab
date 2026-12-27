@@ -1,3 +1,4 @@
+import { useSessionState } from '../utils/useSessionState';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Search,
@@ -41,18 +42,18 @@ export const DatasetScreen: React.FC = () => {
   const [items, setItems] = useState<SampleImage[]>([]);
   const [total, setTotal] = useState<number>(0);
   const [totalDataset, setTotalDataset] = useState<number>(0);
-  const [page, setPage] = useState<number>(1);
-  const [pageSize, setPageSize] = useState<number>(24);
+  const [page, setPage] = useSessionState<number>('dataset.page', 1);
+  const [pageSize, setPageSize] = useSessionState<number>('dataset.size', 24, [24, 48]);
   const [totalPages, setTotalPages] = useState<number>(1);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [split, setSplit] = useState<SplitType>('all');
-  const [classFilter, setClassFilter] = useState<string>('all');
-  const [search, setSearch] = useState<string>('');
-  const [debouncedSearch, setDebouncedSearch] = useState<string>('');
+  const [split, setSplit] = useSessionState<SplitType>('dataset.split', 'all', ['all', 'train', 'val', 'test']);
+  const [classFilter, setClassFilter] = useSessionState<string>('dataset.class', 'all', ['all', 'hat', 'person', 'both']);
+  const [search, setSearch] = useSessionState<string>('dataset.search', '');
+  const [debouncedSearch, setDebouncedSearch] = useState(search.trim());
 
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [viewMode, setViewMode] = useSessionState<'grid' | 'list'>('dataset.view', 'grid', ['grid', 'list']);
   const [selectedSampleIndex, setSelectedSampleIndex] = useState<number | null>(null);
   const [reloadToken, setReloadToken] = useState<number>(0);
 

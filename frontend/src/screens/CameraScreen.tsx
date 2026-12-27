@@ -1282,6 +1282,14 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
             const v11Data: PredictResponse = await v11Res.json();
             if (!isCurrentUpload()) return;
             setSecondaryUploadPrediction(v11Data);
+            try {
+              window.history.replaceState({
+                ...window.history.state,
+                shwdImageV2: { file: fileToInfer, primary: data, secondary: v11Data },
+              }, '');
+            } catch {
+              console.warn('Trình duyệt không lưu được ảnh khi tải lại trang.');
+            }
           } else {
             const errJson = await v11Res.json().catch(() => ({}));
             setUploadError(errJson.detail || `YOLO11 trả về lỗi HTTP ${v11Res.status}.`);
@@ -1310,19 +1318,24 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
   );
 
   const handleFileProcess = useCallback(
-    async (file: File) => {
+    async (file: File | null) => {
+      if (window.history.state?.shwdImageV2) {
+        window.history.replaceState({ ...window.history.state, shwdImageV2: null }, '');
+      }
       const fileSession = ++fileSessionRef.current;
       uploadSessionRef.current += 1;
       uploadAbortRef.current?.abort();
       uploadAbortRef.current = null;
       setIsUploadInferring(false);
       setUploadPrediction(null);
+      setSecondaryUploadPrediction(null);
       setUploadError(null);
       lastUploadInferKeyRef.current = '';
       setUploadedFile(null);
       setUploadDimensions(null);
       setUploadedImageUrlSafely(null);
 
+      if (!file) return;
       // Validate file size (max 5MB)
       if (file.size > MAX_UPLOAD_SIZE_BYTES) {
         const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
@@ -1367,6 +1380,19 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
     },
     [setUploadedImageUrlSafely]
   );
+
+  // Restore completed results in this history entry without re-uploading a private image.
+  useEffect(() => {
+    const saved = window.history.state?.shwdImageV2;
+    if (!(saved?.file instanceof File) || !saved.primary || !saved.secondary) return;
+    const { file, primary, secondary } = saved;
+    lastUploadInferKeyRef.current = `${file.name}_${file.size}_${file.lastModified}::${selectedModel}::${confidence.toFixed(2)}`;
+    setUploadedFile(file);
+    setUploadDimensions({ width: primary.width, height: primary.height });
+    setUploadedImageUrlSafely(URL.createObjectURL(file));
+    setUploadPrediction(primary);
+    setSecondaryUploadPrediction(secondary);
+  }, [confidence, selectedModel, setUploadedImageUrlSafely]);
 
   // Debounced auto-run static image inference on upload mode (~300ms)
   useEffect(() => {
@@ -1601,21 +1627,8 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
     [getCountsFor, secondaryActivePrediction]
   );
 
-  const currentHatCount = useMemo(() => {
-    if (!activePrediction) return 0;
-    return activePrediction.detections?.filter(
-      (d) => d.classId === 0 && d.confidence >= confidence
-    ).length ?? 0;
-  }, [activePrediction, confidence]);
-
-  const currentPersonCount = useMemo(() => {
-    if (!activePrediction) return 0;
-    return activePrediction.detections?.filter(
-      (d) => d.classId === 1 && d.confidence >= confidence
-    ).length ?? 0;
-  }, [activePrediction, confidence]);
-
-  const currentTotalCount = currentHatCount + currentPersonCount;
+  const { hat: currentHatCount, person: currentPersonCount, total: currentTotalCount } =
+    getCountsFor(activePrediction);
 
   /* ------------------------------------------------------------------------
      Render SVG Bounding Box Helper (Responsive Scale & No Clipping)
@@ -1654,12 +1667,9 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
           const boxHeight = Math.max(0, y2 - y1);
           const isHat = d.classId === 0;
 
-          // Class 0 (hat): Forest Emerald Green | Class 1 (person - no helmet): Safety Red
           const strokeColor = isHat ? '#059669' : '#dc2626';
-          const fillColor = isHat
-            ? 'rgba(5, 150, 105, 0.16)'
-            : 'rgba(220, 38, 38, 0.16)';
-          const badgeBg = isHat ? '#059669' : '#dc2626';
+          const fillColor = strokeColor + '29';
+          const badgeBg = strokeColor;
 
           let fullLabel: string;
           if (isHat) {
@@ -1892,6 +1902,11 @@ export const CameraScreen: React.FC<CameraScreenProps> = ({
                 <Upload size={14} aria-hidden="true" />
                 <span>{uploadedFile ? 'Đổi ảnh' : 'Chọn ảnh'}</span>
               </button>
+              {uploadedFile && (
+                <button type="button" className="ws-btn" onClick={() => void handleFileProcess(null)}>
+                  Xóa ảnh
+                </button>
+              )}
             </div>
           )}
         </div>

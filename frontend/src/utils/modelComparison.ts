@@ -1,6 +1,17 @@
 export type ComparisonUnit = 'rate' | 'count';
 export type ComparisonWinner = 'first' | 'second' | 'tie' | 'unknown';
 
+// Only the TEST report stores the gap verified against the matching VAL checkpoint.
+export function pairedTestRun<T extends { id: string; model: string; split: string; checkpointSha256?: string }>(
+  run: T | null, runs: T[]
+): T | null {
+  if (!run || run.split === 'test') return run;
+  if (run.split !== 'val' || !run.id.endsWith('-val') || !/^[a-f0-9]{64}$/i.test(run.checkpointSha256 ?? '')) return null;
+  const testId = run.id.slice(0, -4) + '-test';
+  return runs.find(candidate => candidate.id === testId && candidate.split === 'test'
+    && candidate.model === run.model && candidate.checkpointSha256 === run.checkpointSha256) ?? null;
+}
+
 export function compareModelValues(
   first: number | null | undefined,
   second: number | null | undefined,

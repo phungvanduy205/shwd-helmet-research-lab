@@ -349,6 +349,90 @@ def filter_visible_detections(detections, confidence):
     return visible
 
 
+def deduplicate_tiled_hats(detections):
+    """IoU misses a partial helmet almost entirely contained in a larger box."""
+    kept = []
+    for det in sorted(detections, key=lambda d: d["confidence"], reverse=True):
+        if det["classId"] == 0 and any(
+            other["classId"] == 0 and compute_ios(det["box"], other["box"]) >= 0.90
+            for other in kept
+        ):
+            continue
+        kept.append(det)
+    return kept
+
+
+def recover_occluded_hats(picture, detections, model, verifier, predict_kwargs):
+    """Use smoothed images only for proposals. Verify on the original pixels."""
+    short = min(picture.size)
+    # Limit the extra scan to low-resolution scenes with a visible helmet for scale.
+    if short < 240 or max(picture.size) > 800 or len(detections) > 8:
+        return []
+    if not any(d["classId"] == 0 and d["box"][2] - d["box"][0] >= short * 0.1 for d in detections):
+        return []
+
+    import cv2
+    import numpy as np
+    import torch
+
+    pixels = np.asarray(picture)
+    views = [Image.fromarray(cv2.medianBlur(pixels, round(short * scale) | 1))
+             for scale in (0.04, 0.055)]
+    # A weak second view can corroborate a proposal, never set its visible score.
+    params = {**predict_kwargs, "imgsz": 320, "conf": 0.1, "max_det": 32}
+    with torch.inference_mode():
+        results = model.predict(views, **params)
+        proposals = []
+        for result in results:
+            hats = []
+            for x1, y1, x2, y2, score, cls in result.boxes.data.cpu().tolist():
+                w, h = x2 - x1, y2 - y1
+                if cls == 0 and short * 0.08 <= min(w, h) and max(w, h) <= short * 0.5 and 0.6 <= w / h <= 1.6:
+                    hats.append({"classId": 0, "label": "hat", "confidence": score,
+                                 "box": [x1, y1, x2, y2], "origin": {"method": "median_consensus"}})
+            proposals.append(hats)
+        candidates = []
+        for first in proposals[0]:
+            for second in proposals[1]:
+                if compute_iou(first["box"], second["box"]) < 0.6:
+                    continue
+                best = max((first, second), key=lambda d: d["confidence"])
+                if best["confidence"] < max(0.35, predict_kwargs["conf"]):
+                    continue
+                if any(compute_ios(best["box"], d["box"]) > 0.4 for d in detections + candidates):
+                    continue
+                candidates.append(best)
+        if not candidates:
+            return []
+        return [d for d in verifier.verify(picture, candidates)
+                if d["classId"] == 0 and d["verification"]["margin"] > 0]
+
+
+def is_tiled_body_fragment(det, detections):
+    """Reject a weak lower box seen only in views that cut off the helmet."""
+    origin = det.get("origin") or {}
+    region = origin.get("region")
+    if (det["classId"] != 1 or not region
+            or det.get("headPresence", {}).get("margin", 1) > 0.03):
+        return False
+
+    x1, y1, x2, y2 = det["box"]
+    w, h = x2 - x1, y2 - y1
+    if max(w, h) > 24:
+        return False
+    for hat in detections:
+        if (hat["classId"] != 0 or hat.get("verification", {}).get("status") != "verified"
+                or hat["confidence"] <= det["confidence"]):
+            continue
+        hx1, hy1, hx2, hy2 = hat["box"]
+        # Overlapping tiles in the same row may all hide the same worker's head.
+        if (hx1 <= (x1 + x2) / 2 <= hx2 and 0 <= y1 - hy2 <= 1.5 * (hy2 - hy1)
+                and w < hx2 - hx1 and h < hy2 - hy1
+                and region[1] >= hy2 and origin.get("minViewTop", 0) >= hy2):
+            return True
+    return False
+
+
 def suppress_person_boxes_under_hat(detections: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Remove a duplicate person box directly attached below a detected hat.
 
@@ -1151,12 +1235,12 @@ def filter_camera_person_heads(
     return filtered, removed
 
 
-def project_binary_detections(detections, image_width, image_height):
+def project_binary_detections(detections, image_width, image_height, *, omit_uncertain=False):
     """Pure projection of verifier detections to conservative binary SHWD classes (0=hat, 1=person).
 
     Deepcopies input. Skips malformed, non-finite, empty, or outside-image boxes,
     and candidates with reason='invalid_box'.
-    Maps uncertain regions (classId 2) to classId 1 (person) with verification status 'rejected'.
+    Omit unverified candidates for detailed images, otherwise preserve the legacy binary mapping.
     Preserves verified hat (0) and original person (1).
     Raises ValueError on unrecognized classId.
     """
@@ -1196,6 +1280,8 @@ def project_binary_detections(detections, image_width, image_height):
             continue
 
         if class_id == 2:
+            if omit_uncertain:
+                continue
             det["classId"] = 1
             det["label"] = "person"
             det.setdefault("rawClassId", 0)
@@ -1552,6 +1638,8 @@ def infer(raw, key, confidence, pipeline="baseline", tiling=False):
             if _camera_half_precision(device):
                 predict_kwargs["half"] = True
             raw_detections = []
+            detailed_image = tiling and pipeline == "camera_fast"
+            regions = [(0, 0, picture.width, picture.height)]
             if tiling and picture.width >= 64 and picture.height >= 64:
                 pw, ph = picture.width, picture.height
                 mw, mh = max(32, int(pw * 0.6)), max(32, int(ph * 0.6))
@@ -1562,13 +1650,24 @@ def infer(raw, key, confidence, pipeline="baseline", tiling=False):
                     (0, ph - mh, mw, ph),
                     (pw - mw, ph - mh, pw, ph),
                 ]
+                if detailed_image and 240 <= min(pw, ph) and max(pw, ph) <= 800:
+                    # Overlap adjacent tiles so small heads near seams have full context.
+                    mw, mh = round(pw * 0.42), round(ph * 0.42)
+                    regions = regions[:1] + [
+                        (x, y, x + mw, y + mh)
+                        for y in (0, (ph - mh) // 2, ph - mh)
+                        for x in (0, (pw - mw) // 2, pw - mw)
+                    ]
                 crops = [picture if r == (0, 0, pw, ph) else picture.crop(r) for r in regions]
                 try:
                     import torch
                     from torchvision.ops import nms
                     with torch.inference_mode():
-                        batch_results = model.predict(crops, **predict_kwargs)
-                    all_boxes, all_scores, all_cls = [], [], []
+                        batch_results = [
+                            result for start in range(0, len(crops), 5)
+                            for result in model.predict(crops[start:start + 5], **predict_kwargs)
+                        ]
+                    all_boxes, all_scores, all_cls, origins = [], [], [], []
                     for (x0, y0, x1, y1), crop, res in zip(regions, crops, batch_results):
                         sx = (x1 - x0) / max(1, crop.width)
                         sy = (y1 - y0) / max(1, crop.height)
@@ -1580,6 +1679,15 @@ def infer(raw, key, confidence, pipeline="baseline", tiling=False):
                             cid = int(c)
                             if cid not in (0, 1):
                                 raise HTTPException(503, "Model output does not match SHWD classes")
+                            # Discard fragments clipped by internal seams, never the image border.
+                            if detailed_image and crop is not picture and (
+                                b[2] - b[0] > 0.8 * crop.width or b[3] - b[1] > 0.8 * crop.height
+                                or (x0 > 0 and b[0] <= 2) or (y0 > 0 and b[1] <= 2)
+                                or (x1 < pw and b[2] >= crop.width - 2)
+                                or (y1 < ph and b[3] >= crop.height - 2)
+                            ):
+                                continue
+                            origins.append([x0, y0, x1, y1])
                             all_boxes.append([x0 + b[0] * sx, y0 + b[1] * sy, x0 + b[2] * sx, y0 + b[3] * sy])
                             all_scores.append(float(s))
                             all_cls.append(cid)
@@ -1591,11 +1699,21 @@ def infer(raw, key, confidence, pipeline="baseline", tiling=False):
                         ).tolist()
                         for idx in keep[:MAX_SERVING_DETECTIONS]:
                             cid = all_cls[idx]
+                            origin = {"region": origins[idx]}
+                            if detailed_image and cid == 1 and origins[idx][1] > 0:
+                                # Record the highest context available before NMS merges views.
+                                origin["minViewTop"] = min((
+                                    other_region[1]
+                                    for other_cls, other_region, other_box in zip(all_cls, origins, all_boxes)
+                                    if other_cls == 1 and other_region[1] < origins[idx][1]
+                                    and compute_iou(all_boxes[idx], other_box) >= 0.4
+                                ), default=origins[idx][1])
                             raw_detections.append({
                                 "classId": cid,
                                 "label": ("hat", "person")[cid],
                                 "confidence": all_scores[idx],
                                 "box": all_boxes[idx],
+                                **({"origin": origin} if detailed_image else {}),
                             })
                 except ImportError:
                     result = model.predict(picture, **predict_kwargs)[0]
@@ -1637,7 +1755,8 @@ def infer(raw, key, confidence, pipeline="baseline", tiling=False):
                     try:
                         import torch
                         with torch.inference_mode():
-                            detections = verifier.verify(picture, candidate_detections)
+                            verify = verifier.verify_small_heads if detailed_image else verifier.verify
+                            detections = verify(picture, candidate_detections)
                     except ImportError:
                         detections = verifier.verify(picture, candidate_detections)
                 except Exception as exc:
@@ -1656,12 +1775,32 @@ def infer(raw, key, confidence, pipeline="baseline", tiling=False):
 
             try:
                 projected_detections = filter_visible_detections(
-                    project_binary_detections(detections, picture.width, picture.height), confidence
+                    project_binary_detections(detections, picture.width, picture.height,
+                                              omit_uncertain=detailed_image), confidence
                 )
             except ValueError as exc:
                 raise HTTPException(503, safe_error_message(exc)) from exc
 
             counts = {"hat": 0, "person": 0}
+            if detailed_image:
+                projected_detections = deduplicate_tiled_hats(projected_detections)
+                if verifier is not None:
+                    try:
+                        recovered = recover_occluded_hats(
+                            picture, projected_detections, model, verifier, predict_kwargs
+                        )
+                    except (ImportError, RuntimeError, OSError, ValueError):
+                        # The optional pass must not discard successful full-frame detections.
+                        recovered = []
+                        verification_metadata["occlusionScanFailed"] = True
+                    projected_detections.extend(recovered)
+                    verification_metadata["occludedHatsRecovered"] = len(recovered)
+                before = len(projected_detections)
+                projected_detections = [
+                    det for det in projected_detections
+                    if not is_tiled_body_fragment(det, projected_detections)
+                ]
+                person_head_filtered_count += before - len(projected_detections)
             for det in projected_detections:
                 lbl = det.get("label")
                 if lbl in counts:
@@ -1681,10 +1820,11 @@ def infer(raw, key, confidence, pipeline="baseline", tiling=False):
                 resp["pipeline"] = pipeline
             if pipeline == "camera_fast":
                 resp["cameraParameters"] = {
-                    "scanScope": "full_frame",
+                    "scanScope": "full_frame_and_tiles" if len(regions) > 1 else "full_frame",
                     "inputCoverage": "100% source image",
                     "imgsz": inference_imgsz,
-                    "singlePass": True,
+                    "singlePass": len(regions) == 1,
+                    "regionCount": len(regions),
                     "halfPrecision": _camera_half_precision(device),
                     "fp16OptIn": os.getenv("SHWD_CAMERA_FP16", "0").strip().lower() in {"1", "true", "yes", "on"},
                     "geometryFilteredCount": geometry_filtered_count,

@@ -6,7 +6,15 @@ const ts = require('typescript');
 async function main() {
   const source = fs.readFileSync(path.join(__dirname, '../src/utils/modelComparison.ts'), 'utf8');
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ES2022 } }).outputText;
-  const { compareModelValues: compare, reviewedRegionRate: ratio } = await import(`data:text/javascript;base64,${Buffer.from(output).toString('base64')}`);
+  const { compareModelValues: compare, reviewedRegionRate: ratio, pairedTestRun } = await import(`data:text/javascript;base64,${Buffer.from(output).toString('base64')}`);
+  const val = { id: 'a-val', model: 'YOLOv8', split: 'val', checkpointSha256: 'a'.repeat(64) };
+  const test = { ...val, id: 'a-test', split: 'test' };
+  const unrelated = { ...test, id: 'other-test' };
+  assert.equal(pairedTestRun(val, [unrelated, test]), test);
+  assert.equal(pairedTestRun(test, []), test);
+  assert.equal(pairedTestRun(val, [unrelated]), null);
+  assert.equal(pairedTestRun(val, [{ ...test, checkpointSha256: 'b'.repeat(64) }]), null);
+  assert.equal(pairedTestRun({ ...val, checkpointSha256: undefined }, [test]), null);
   assert.deepEqual(compare(.92, .91), { winner: 'first', gap: 1 });
   assert.deepEqual(compare(.91, .92), { winner: 'second', gap: 1 });
   assert.deepEqual(compare(.900001, .9), { winner: 'tie', gap: 0 });

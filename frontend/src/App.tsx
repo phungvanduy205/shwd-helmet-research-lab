@@ -31,10 +31,32 @@ const OverviewScreen = React.lazy(() =>
 
 export type DetectionSource = 'camera' | 'image' | 'video';
 
+function initialTab(): NavTab {
+  const tab = window.location.pathname.split('/')[1];
+  if (tab === 'comparison' || tab === 'experiments' || tab === 'dataset' || tab === 'camera') return tab;
+  return 'overview';
+}
+
 export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<NavTab>('overview');
+  const [activeTab, setActiveTab] = useState<NavTab>(initialTab);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [detectionSource, setDetectionSource] = useState<DetectionSource>('camera');
+  const [detectionSource, setDetectionSource] = useState<DetectionSource>(() => {
+    const source = window.location.pathname.split('/')[2];
+    return source === 'image' || source === 'video' ? source : 'camera';
+  });
+  const [split, setSplit] = useState<'test' | 'val'>(() =>
+    window.location.pathname === '/comparison/val' ? 'val' : 'test'
+  );
+
+  useEffect(() => {
+    let path = activeTab === 'overview' ? '/' : '/' + activeTab;
+    if (activeTab === 'camera' && detectionSource !== 'camera') path += '/' + detectionSource;
+    if (activeTab === 'comparison' && split === 'val') path += '/val';
+    if (window.location.pathname !== path) {
+      // Preserve the completed image and predictions stored in this history entry.
+      window.history.replaceState(window.history.state, '', path + window.location.search);
+    }
+  }, [activeTab, detectionSource, split]);
   const [importedRuns, setImportedRuns] = useState<ImportedRun[]>([]);
   const [localRuns, setLocalRuns] = useState<ImportedRun[]>([]);
   const [localState, setLocalState] = useState<LocalExperimentState | null>(null);
@@ -156,6 +178,8 @@ export const App: React.FC = () => {
           {activeTab === 'comparison' && (
             <Suspense fallback={<ScreenLoading label="Đang nạp So sánh..." />}>
               <ComparisonScreen
+                split={split}
+                setSplit={setSplit}
                 importedRuns={allRuns}
                 onNavigateToExperiments={() => setActiveTab('experiments')}
                 training={localState?.training}

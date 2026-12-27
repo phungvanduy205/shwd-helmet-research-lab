@@ -21,7 +21,7 @@ export const ExperimentScreen: React.FC<ExperimentScreenProps> = ({
           <div>
             <h1 className="rs-title">Thực nghiệm mô hình</h1>
             <p className="rs-subtitle">
-              Kết quả huấn luyện 100 epoch trên tập SHWD, đường cong học và lịch sử từng epoch.
+              Lịch sử huấn luyện trên SHWD. Hai mô hình nhận diện trực tuyến dùng trọng số SHWD 10K được huấn luyện 60 epoch.
             </p>
           </div>
           <button className="btn btn-sm" onClick={onNavigateToComparison}>

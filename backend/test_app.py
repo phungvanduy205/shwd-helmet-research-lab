@@ -18,7 +18,10 @@ from backend.app import (
     apply_ambiguous_hat_guard,
     apply_scene_consistency_veto,
     extract_proposals,
+    deduplicate_tiled_hats,
+    recover_occluded_hats,
     filter_camera_person_heads,
+    is_tiled_body_fragment,
     lock,
     preserve_construction_detector_hats,
     suppress_rejected_raw_hat_candidates,
@@ -94,6 +97,21 @@ class ApiContractTests(unittest.TestCase):
         result = suppress_person_boxes_under_hat(detections)
         self.assertEqual(len(result), 2)
         self.assertEqual([item["classId"] for item in result], [0, 1])
+
+    def test_tiled_body_fragment_needs_missing_context_and_verified_hat(self):
+        hat = {"box": [100, 50, 124, 78], "classId": 0, "confidence": .8,
+               "verification": {"status": "verified"}}
+        person = {"box": [98, 107, 112, 122], "classId": 1, "confidence": .58,
+                  "origin": {"region": [0, 85, 116, 250], "minViewTop": 85}, "headPresence": {"margin": .02}}
+        def check(candidate, anchor=hat):
+            return is_tiled_body_fragment(candidate, [anchor, candidate])
+        self.assertTrue(check(person))
+        self.assertFalse(check(dict(person, origin={**person["origin"], "minViewTop": 20})))
+        self.assertFalse(check(dict(person, headPresence={"margin": .12})))
+        self.assertFalse(check(dict(person, origin={"region": [0, 0, 400, 250]})))
+        self.assertFalse(check(person, dict(hat, verification={"status": "uncertain"})))
+        self.assertFalse(check(person, dict(hat, box=[150, 50, 174, 78])))
+        self.assertFalse(check(hat))
 
     def test_internal_rescue_confidence_defaults_to_normal_proposal_floor(self):
         with patch.dict(os.environ, {}, clear=False):
@@ -472,6 +490,58 @@ class ApiContractTests(unittest.TestCase):
             self.assertEqual(data["detections"][1]["verification"]["status"], "rejected")
             self.assertTrue(data["verification"]["required"])
 
+    def test_nested_helmet_is_not_a_second_worker(self):
+        hat = {"classId": 0, "box": [20, 20, 90, 100], "confidence": .8}
+        fragment = dict(hat, box=[22, 25, 66, 75], confidence=.55)
+        neighbor = dict(hat, box=[80, 20, 140, 85], confidence=.6)
+        self.assertEqual(deduplicate_tiled_hats([fragment, neighbor, hat]), [hat, neighbor])
+
+    def test_occluded_hat_needs_two_views_and_original_verification(self):
+        image = Image.new("RGB", (500, 360))
+        existing = [{"classId": 0, "box": [20, 20, 80, 90], "confidence": .8}]
+        model, verifier = MagicMock(), MagicMock()
+        first, second = MagicMock(), MagicMock()
+        model.predict.return_value = [first, second]
+        first.boxes.data.cpu.return_value.tolist.return_value = [[350, 80, 410, 145, .46, 0]]
+        second.boxes.data.cpu.return_value.tolist.return_value = []
+        def recover(conf=.35):
+            return recover_occluded_hats(image, existing, model, verifier, {"conf": conf})
+        self.assertEqual(recover(), [])
+        second.boxes.data.cpu.return_value.tolist.return_value = [[353, 82, 411, 143, .15, 0]]
+        self.assertEqual(recover(.5), [])
+        verifier.verify.assert_not_called()
+        verifier.verify.side_effect = lambda source, dets: [dict(dets[0], verification={"margin": .02})]
+        self.assertEqual(recover()[0]["confidence"], .46)
+        self.assertIs(verifier.verify.call_args.args[0], image)
+        verifier.verify.side_effect = lambda source, dets: [dict(dets[0], classId=2)]
+        self.assertEqual(recover(), [])
+
+    def test_tiled_image_omits_unverified_without_counting_as_person(self):
+        image = io.BytesIO()
+        Image.new("RGB", (551, 362)).save(image, format="JPEG")
+        detector = make_mock_detector([
+            {"box": [30, 30, 39, 39], "classId": 0, "confidence": 0.7},
+            {"box": [80, 80, 100, 100], "classId": 1, "confidence": 0.8},
+        ])
+        full = detector.predict.return_value[0]
+        empty = make_mock_detector().predict.return_value[0]
+        detector.predict.side_effect = [[full] + [empty] * 4, [empty] * 5]
+        verifier = make_mock_verifier()
+        verifier._model = None
+        def classify(picture, dets):
+            return [dict(d, classId=2, label="uncertain") if d["classId"] == 0 else d for d in dets]
+        verifier.verify_small_heads.side_effect = classify
+        with patch("backend.app.load_model", return_value=detector), patch(
+            "backend.app.load_verifier", return_value=verifier
+        ):
+            response = self.upload(image.getvalue(), "model=yolov8&pipeline=camera_fast&tiling=true")
+        self.assertEqual(response.status_code, 200, response.text)
+        data = response.json()
+        self.assertEqual(data["cameraParameters"]["regionCount"], 10)
+        self.assertEqual(data["counts"], {"hat": 0, "person": 1})
+        self.assertEqual([d["classId"] for d in data["detections"]], [1])
+        self.assertEqual(data["rawDetections"][1]["origin"]["region"], [0, 0, 551, 362])
+
     def test_project_binary_detections_pure_helper(self):
         # 1. No input mutation / deepcopy check
         original = [
@@ -503,6 +573,8 @@ class ApiContractTests(unittest.TestCase):
              "verification": {"status": "uncertain", "reason": "small_region", "margin": None, "threshold": 0.15}}
         ]
         out_small = project_binary_detections(uncertain_small, 100, 100)
+        detailed = project_binary_detections(uncertain_small, 100, 100, omit_uncertain=True)
+        self.assertEqual(detailed, [])
         self.assertEqual(len(out_small), 1)
         self.assertEqual(out_small[0]["classId"], 1)
         self.assertEqual(out_small[0]["label"], "person")

@@ -437,7 +437,11 @@ export function ConfusionMatrixView({
 
       {run.artifacts && run.artifacts.length > 0 && (() => {
         const validArts = run.artifacts.filter((art) => isSafeRelativeUrl(art.url));
-        const imgArts = validArts.filter((art) => isImageUrl(art.url));
+        const imgArts = validArts.filter((art) => isImageUrl(art.url)).map((art) => ({
+          ...art,
+          // Bypass cached responses from before the evaluation plots were published.
+          url: art.url + (art.url.includes('?') ? '&' : '?') + 'v=report-v2',
+        }));
         const fileArts = validArts.filter((art) => !isImageUrl(art.url));
         if (validArts.length === 0) return null;
 
@@ -478,7 +482,7 @@ export function ConfusionMatrixView({
                       src={art.url}
                       alt={art.label}
                       className="et-artifact-thumb"
-                      loading="lazy"
+                      loading="eager"
                     />
                     <span className="et-artifact-link">{art.label}</span>
                   </a>

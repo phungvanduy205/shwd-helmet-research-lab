@@ -574,8 +574,12 @@ class HelmetVerifier:
             fc_h = max(0.0, fc_y2 - fc_y1)
 
             # Crop expansion on each side: floor left/top, ceil right/bottom, clamped to bounds
-            exp_w = self.crop_expansion * fc_w
-            exp_h = self.crop_expansion * fc_h
+            expansion = self.crop_expansion
+            origin = det.get("origin")
+            if allow_small_heads and cand_side < self.min_side and isinstance(origin, dict) and origin.get("region"):
+                expansion = max(expansion, 0.25)
+            exp_w = expansion * fc_w
+            exp_h = expansion * fc_h
             crop_x1 = max(0, int(math.floor(fc_x1 - exp_w)))
             crop_y1 = max(0, int(math.floor(fc_y1 - exp_h)))
             crop_x2 = min(pic_w, int(math.ceil(fc_x2 + exp_w)))

@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
-import { EvaluationTargets, EvaluationSplit } from '../components/EvaluationTargets';
+import { EvaluationTargets } from '../components/EvaluationTargets';
 import { CurrentTrainingState } from '../components/TrainingProgress';
 import { ImportedRun } from '../types/experiments';
 import { exportComparisonToCsv } from '../utils/export';
 import { calculateF1 } from '../utils/metricDelta';
+import { pairedTestRun } from '../utils/modelComparison';
 
 interface QualityMetricRow {
   id: string;
@@ -14,12 +15,15 @@ interface QualityMetricRow {
 
 interface QualityRunLite {
   id: string;
+  checkpointSha256?: string;
   model: string;
   split: string;
   rows: QualityMetricRow[];
 }
 
 interface ComparisonScreenProps {
+  split: 'test' | 'val';
+  setSplit: (split: 'test' | 'val') => void;
   importedRuns: ImportedRun[];
   onNavigateToExperiments?: () => void;
   training?: CurrentTrainingState | null;
@@ -38,8 +42,9 @@ const fmtNum = (val: number | null | undefined, suffix = ''): string => {
 
 export const ComparisonScreen: React.FC<ComparisonScreenProps> = ({
   importedRuns,
+  split,
+  setSplit,
 }) => {
-  const [split, setSplit] = useState<EvaluationSplit>('test');
   const [qualityRuns, setQualityRuns] = useState<QualityRunLite[]>([]);
 
   useEffect(() => {
@@ -115,8 +120,8 @@ export const ComparisonScreen: React.FC<ComparisonScreenProps> = ({
   const v11Cross = qVal(qV11, 'cross_confusion');
   const v8SmallAp = qVal(qV8, 'small_objects_ap');
   const v11SmallAp = qVal(qV11, 'small_objects_ap');
-  const v8Gap = qVal(qV8, 'val_test_gap');
-  const v11Gap = qVal(qV11, 'val_test_gap');
+  const v8Gap = qVal(pairedTestRun(qV8, qualityRuns), 'val_test_gap');
+  const v11Gap = qVal(pairedTestRun(qV11, qualityRuns), 'val_test_gap');
   const v8HatF1 = qVal(qV8, 'hardhat_f1');
   const v11HatF1 = qVal(qV11, 'hardhat_f1');
   const v8PersonF1 = qVal(qV8, 'nohelmet_f1');
@@ -256,6 +261,10 @@ export const ComparisonScreen: React.FC<ComparisonScreenProps> = ({
         </div>
       </header>
 
+      <section className="card" aria-label="Ma trận nhầm lẫn và đường cong F1">
+        <EvaluationTargets split={split} />
+      </section>
+
       {/* 2 Summary Cards */}
       <div className="exp-summary-grid">
         <div className="card exp-summary-card is-v8">
@@ -328,13 +337,6 @@ export const ComparisonScreen: React.FC<ComparisonScreenProps> = ({
         </div>
       </section>
 
-      {/* Confusion Matrix, Evaluation Curves & Report Downloads (Expanded by default) */}
-      <details className="rs-collapsible" open>
-        <summary>Ma trận nhầm lẫn, đồ thị đánh giá &amp; tải báo cáo ({split.toUpperCase()})</summary>
-        <div className="rs-collapsible-content">
-          <EvaluationTargets split={split} />
-        </div>
-      </details>
     </div>
   );
 };

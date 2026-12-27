@@ -1,3 +1,4 @@
+import { useSessionState } from '../utils/useSessionState';
 import React, { useMemo, useState, useEffect } from 'react';
 import { ImportedRun } from '../types/experiments';
 import { SplitType } from '../types/dataset';
@@ -687,7 +688,7 @@ export const LocalExperiments: React.FC<LocalExperimentsProps> = ({
   // ===========================================================================
   // Detailed view inside ExperimentScreen (Report-matched 100-epoch baseline)
   // ===========================================================================
-  const [epochModelTab, setEpochModelTab] = useState<'YOLOv8' | 'YOLO11'>('YOLOv8');
+  const [epochModelTab, setEpochModelTab] = useSessionState<'YOLOv8' | 'YOLO11'>('epochs.model', 'YOLOv8', ['YOLOv8', 'YOLO11']);
   const hasCurrentTraining = Boolean(state?.training?.available);
 
   const v8Val = runs.find((r) => r.model === 'YOLOv8' && r.split === 'val') || null;
@@ -707,7 +708,7 @@ export const LocalExperiments: React.FC<LocalExperimentsProps> = ({
   ) => {
     const lastPt = history[history.length - 1];
     const bestPt = history.reduce((best, cur) => ((cur.map50 ?? -1) > (best?.map50 ?? -1) ? cur : best), history[0]);
-    const epochCount = history.length || 100;
+    const epochCount = history.length;
     return (
       <div className={`card exp-summary-card ${dotClass}`}>
         <div className="exp-summary-head">
@@ -715,7 +716,7 @@ export const LocalExperiments: React.FC<LocalExperimentsProps> = ({
             <span className={`ws-model-dot ${dotClass}`} aria-hidden="true" />
             <strong>{title}</strong>
           </div>
-          <span className="badge badge-amber mono">Đã xong {epochCount} / {epochCount} epochs</span>
+          <span className="badge badge-amber mono">{epochCount ? `Đã xong ${epochCount} epoch` : 'Chưa có lịch sử'}</span>
         </div>
 
         <div className="exp-summary-meta">
@@ -740,8 +741,8 @@ export const LocalExperiments: React.FC<LocalExperimentsProps> = ({
           <>
             {/* 1. Training Process Summary (100 Epochs) */}
             <div className="exp-summary-grid">
-              {renderTrainingCard('YOLOv8n · shwd_full', 'is-v8', v8Test || v8Val, v8History)}
-              {renderTrainingCard('YOLO11n · quality_100', 'is-v11', v11Test || v11Val, v11History)}
+              {renderTrainingCard('YOLOv8n · ' + (v8Val || v8Test)?.id.replace(/^yolov8n_|_\d{8}-(val|test)$/g, ''), 'is-v8', v8Test || v8Val, v8History)}
+              {renderTrainingCard('YOLO11n · ' + (v11Val || v11Test)?.id.replace('yolo11_', '').replace(/^yolo11n_|_\d{8}-(val|test)$/g, ''), 'is-v11', v11Test || v11Val, v11History)}
             </div>
 
             {/* 2. 100-Epoch Learning Curves */}
@@ -749,7 +750,7 @@ export const LocalExperiments: React.FC<LocalExperimentsProps> = ({
               <div className="card-header">
                 <div>
                   <div className="card-title">Đường cong học ({Math.max(v8History.length, v11History.length)} epoch)</div>
-                  <div className="card-subtitle">Diễn biến Loss và mAP@50 qua 100 epoch huấn luyện</div>
+                  <div className="card-subtitle">Diễn biến Loss và mAP@50 theo từng epoch huấn luyện</div>
                 </div>
               </div>
               <TrainingCurves first={v8Val || v8Test} second={v11Val || v11Test} />
